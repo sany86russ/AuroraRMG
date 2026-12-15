@@ -230,6 +230,16 @@ For players who **don't want to learn templates**. You set a few clear options a
 
 Then: **"⚔ Create map"** → a **preview** and a short **summary** (including an estimated game length, a **balance score** and a **"what's inside"** breakdown — see [Map analysis](#-map-analysis-balance--contents)) appear on the right → **"💾 Save to game folder"** (asks for a name and drops the map straight into the game) or **"Save as…"**. A **hint for every option** sits at the bottom of the window. Any map can be **"Opened in Advanced mode"** and fine-tuned by hand.
 
+#### Comparing seeds
+
+**Compare seeds** builds 16 candidates in memory using your current settings, including the original seed. Only candidates that pass export validation appear in the list. Hover over the status line to see why any candidates were skipped. A gold dot marks the original.
+
+Use **Same size** and **Same layout** to match the original candidate. Team games use the final team layout. The preview shows the graph, distances in zone crossings and the lowest total guard cost to the hold objective or, if absent, to any neutral town. The shortest route may cost more.
+
+Click **Use this map** to apply exactly the candidate shown. Closing the window keeps the current map and seed intact. Save the settings as an `.oetgs` file to reproduce your choice.
+
+<img src="https://raw.githubusercontent.com/sany86russ/AuroraRMG/main/docs/ui-seed-comparison-en.png" alt="Compare seeds by layout, balance and access to the objective" width="100%"/>
+
 ### 🛠 Advanced Mode — full control
 
 <img src="https://raw.githubusercontent.com/sany86russ/AuroraRMG/main/docs/ui-rules-en.png" alt="Advanced mode — Map Rules tab" width="100%"/>
@@ -384,6 +394,7 @@ Each hero value can be entered with the slider, **−/+** buttons or a number fi
 | **Balanced** | Zones on concentric quality rings: players outside, neutrals inside; connections to neighbours on adjacent rings. *(default)* |
 | **Random** | Zones at random positions, each connected to all bordering zones (Delaunay-triangulation based). |
 | **Ring** | All zones in a circle, each linked to two neighbours. |
+| **Shared web** | Each starting path leads to two adjacent zones on a neutral ring. If there is a single central zone, all paths meet there. |
 | **Hub** | All zones connect to a shared central hub; players never border directly. |
 | **Chain** | Zones in a line from one end to the other, not closed. |
 | **Lanes** | Parallel non-crossing corridors: each player advances down their own path of **bronze → silver → gold** zones, and all corridors converge only on a single central contested "arena" at the end. Players meet only there; guards on the passages rise toward the centre. Neutral castles are dealt **evenly** across the corridors — nobody gets a "spare" castle on their path. In Simple Mode this corresponds to the **"Lanes (corridors)"** game type. |
@@ -396,7 +407,7 @@ Extra (topology-dependent):
 |---|---|---|
 | **Hub zone size** | "Hub" topology | Size multiplier of the central zone *(0.25× – 3×, default 1×)*. |
 | **Towns in hub** | "Hub" topology | How many towns in the central hub *(0 – 4, default 0)*. |
-| **Connect only via neutral zones** | when isolating | The game tries to link player zones only through neutral ones. If no neutral zone is nearby, a direct connection is made. |
+| **No direct passages between opponents** | Aurora 3 | The generator reserves neutral zones and checks additional portals. Allies can still be neighbors. |
 
 #### "Zone setup" block
 
@@ -627,6 +638,10 @@ The right column of the window:
 After generating (in **both** modes) AuroraRMG immediately shows a quick analysis of the resulting map — in the Simple-mode summary and in the Advanced right-hand panel. Everything is computed **locally** from the map graph; nothing is sent to the network.
 
 ### ⚖ Starting fairness (0–100)
+
+For city hold, **20%** of the score reflects equal access to the objective. Aurora compares minimum hops and minimum total guard cost, using the larger relative spread. An objective unreachable from any start reduces the score to **0**.
+
+For team games, the seed list ranks candidates by the lower of the player and team scores. Ties favor the original seed. Solo candidates remain in seed order without a fairness score.
 
 Passages and portals count as travel links; **Proximity** only controls placement. Disconnected player starts receive a score of **0** and a warning, except for intentional tournament islands.
 
