@@ -58,8 +58,8 @@
             <Grid Grid.Row="0" Background="#12151D">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <!-- Brand + title (drag region) -->
-                <StackPanel ClipToBounds="True" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0"
-                            HorizontalAlignment="Left"
+                <DockPanel ClipToBounds="True" VerticalAlignment="Center" Margin="14,0,8,0"
+                            SizeChanged="Brand_SizeChanged"
                             MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
                     <Image Source="pack://application:,,,/favicon.ico" Width="22" Height="22"
                            VerticalAlignment="Center" Margin="0,0,10,0"
@@ -71,7 +71,7 @@
                              Foreground="{StaticResource BrushCyan}"/>
                     </TextBlock>
                     <!-- Version badge (target for auto-update display) -->
-                    <Border CornerRadius="6" Padding="7,1" Margin="10,0,0,0"
+                    <Border x:Name="VersionContainer" CornerRadius="6" Padding="7,1" Margin="10,0,0,0"
                             VerticalAlignment="Center"
                             Background="#1B2236"
                             BorderBrush="{StaticResource BrushGoldDim}" BorderThickness="1">
@@ -81,14 +81,14 @@
                                    VerticalAlignment="Center" Text="v0.0"/>
                     </Border>
                     <!-- Separator -->
-                    <Border Width="1" Height="16" Background="{StaticResource BrushBorder}"
+                    <Border x:Name="TitleSeparator" Width="1" Height="16" Background="{StaticResource BrushBorder}"
                             Margin="12,0,0,0" VerticalAlignment="Center"/>
                     <!-- Current file (secondary, dimmed) -->
-                    <TextBlock x:Name="TxtWindowTitle"
+                    <TextBlock x:Name="TxtWindowTitle" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                                FontSize="11.5"
                                Foreground="{StaticResource BrushTextDim}"
                                VerticalAlignment="Center" Margin="12,1,0,0"/>
-                </StackPanel>
+                </DockPanel>
 
                 <!-- File actions · links · window buttons (right) -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Stretch">
@@ -3073,12 +3073,15 @@ ValueChanged="Slider_ValueChanged"/>
                             
                         </Border>
 
-                <TextBlock Grid.Row="6"
+                <ScrollViewer Grid.Row="6" VerticalScrollBarVisibility="Auto" MaxHeight="132"
+                              HorizontalScrollBarVisibility="Disabled">
+                <TextBlock
                            x:Name="TxtBalanceReport"
                            Foreground="{StaticResource BrushText}"
                            FontSize="12" TextWrapping="Wrap"
                            Visibility="Collapsed"
                            HorizontalAlignment="Stretch"/>
+                </ScrollViewer>
 
                 <CheckBox Grid.Row="10"
                           x:Name="ChkSavePreviewImage"
@@ -3116,18 +3119,31 @@ ValueChanged="Slider_ValueChanged"/>
         <Border x:Name="SimpleView" Visibility="Collapsed">
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="3*"/>
                     <ColumnDefinition Width="14"/>
-                    <ColumnDefinition Width="320"/>
+                    <ColumnDefinition Width="2*" MinWidth="338"/>
                 </Grid.ColumnDefinitions>
 
                 <!-- ── Options ─────────────────────────────────────────── -->
                 <Border Grid.Column="0" Style="{StaticResource SectionBorder}">
+                    <DockPanel>
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                    <Button DockPanel.Dock="Right" x:Name="BtnCompareSeeds" Margin="10,0,0,0" Height="44" Padding="16,0"
+                            Style="{StaticResource ToolbarButton}" Content="{DynamicResource S.Seeds.Compare}"
+                            ToolTip="{DynamicResource S.Seeds.Hint}" Click="CompareSeeds_Click"/>
+                    <Button x:Name="BtnSimpleGenerate" Height="44"
+                            Content="{DynamicResource S.Simple.Generate}"
+                            Style="{StaticResource GenerateButton}"
+                            Click="BtnSimpleGenerate_Click"/>
+                    </DockPanel>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel MaxWidth="520" HorizontalAlignment="Left">
-                        <TextBlock Text="{DynamicResource S.Simple.Title}" Style="{StaticResource SectionHeader}"/>
-                        <TextBlock Text="{DynamicResource S.Simple.Subtitle}" TextWrapping="Wrap"
-                                   Foreground="{StaticResource BrushTextDim}" FontSize="12" Margin="0,0,0,14"/>
+                    <StackPanel MaxWidth="820" HorizontalAlignment="Stretch">
+                        <DockPanel Margin="0,0,0,12">
+                            <Button DockPanel.Dock="Right" x:Name="BtnQuickProfile" Style="{StaticResource ToolbarButton}"
+                                    Click="QuickProfile_Click" ToolTip="{DynamicResource S.Patch.Options}"/>
+                            <TextBlock Text="{DynamicResource S.Simple.Title}" Style="{StaticResource SectionHeader}"
+                                       FontSize="15" VerticalAlignment="Center" Margin="0"/>
+                        </DockPanel>
 
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -3186,14 +3202,33 @@ ValueChanged="Slider_ValueChanged"/>
                                       ToolTip="{DynamicResource S.Simple.CastleFactionTip}"/>
                         </Grid>
 
-                        <!-- Extras -->
-                        <TextBlock Text="{DynamicResource S.Simple.Extras}" Margin="0,16,0,6"
+                        <Border x:Name="QuickTuning" Background="{StaticResource BrushPanelAlt}" Margin="0,14,0,0"
+                                CornerRadius="9" Padding="12,9,12,12" BorderThickness="1" BorderBrush="{StaticResource BrushBorder}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1*"/><ColumnDefinition Width="1*"/><ColumnDefinition Width="1.5*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,8,0">
+                                    <TextBlock Text="{DynamicResource S.Patch.Field.Richness}" Foreground="{StaticResource BrushTextDim}" Margin="0,0,0,6"/>
+                                    <ComboBox x:Name="CmbQuickRichness" SelectionChanged="QuickTuning_Changed"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="0,0,8,0">
+                                    <TextBlock Text="{DynamicResource S.Patch.Field.Challenge}" Foreground="{StaticResource BrushTextDim}" Margin="0,0,0,6"/>
+                                    <ComboBox x:Name="CmbQuickChallenge" SelectionChanged="QuickTuning_Changed"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="{DynamicResource S.Patch.Field.Tempo}" Foreground="{StaticResource BrushTextDim}" Margin="0,0,0,6"/>
+                                    <ComboBox x:Name="CmbQuickTempo" SelectionChanged="QuickTuning_Changed" ToolTip="{DynamicResource S.Plan.PlanHelp}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <TextBlock Text="{DynamicResource S.Simple.Extras}" Margin="0,12,0,6"
                                    Foreground="{StaticResource BrushTextDim}" FontSize="12"/>
-                        <StackPanel Orientation="Horizontal">
+                        <WrapPanel>
                             <CheckBox x:Name="ChkSimpleWater" Content="{DynamicResource S.Simple.Water}" Margin="0,0,18,0"/>
                             <CheckBox x:Name="ChkSimplePortals" Content="{DynamicResource S.Simple.Portals}" Margin="0,0,18,0"/>
                             <CheckBox x:Name="ChkSimpleStrong" Content="{DynamicResource S.Simple.StrongNeutrals}"/>
-                        </StackPanel>
+                        </WrapPanel>
 
                         <!-- Seed -->
                         <Grid Margin="0,16,0,0">
@@ -3215,19 +3250,12 @@ ValueChanged="Slider_ValueChanged"/>
                             </StackPanel>
                         </Grid>
 
-                        <Button x:Name="BtnSimpleGenerate" Margin="0,18,0,0" Height="44"
-                                Content="{DynamicResource S.Simple.Generate}"
-                                Style="{StaticResource GenerateButton}"
-                                Click="BtnSimpleGenerate_Click"/>
-
                         <!-- Aurora help legend — what each option means -->
-                        <Border Margin="0,18,0,0" Padding="14,12" CornerRadius="10"
+                        <Expander Margin="0,14,0,0" Header="{DynamicResource S.Simple.HelpTitle}" Foreground="{StaticResource BrushCyan}">
+                        <Border Margin="0,8,0,0" Padding="14,12" CornerRadius="10"
                                 Background="{StaticResource BrushPanelAlt}"
                                 BorderBrush="{StaticResource BrushGold}" BorderThickness="1">
                             <StackPanel>
-                                <TextBlock Text="{DynamicResource S.Simple.HelpTitle}"
-                                           Foreground="{StaticResource BrushCyan}" FontWeight="SemiBold"
-                                           FontSize="13" Margin="0,0,0,8"/>
                                 <TextBlock Text="{DynamicResource S.Simple.Help.Players}" TextWrapping="Wrap"
                                            Foreground="{StaticResource BrushTextDim}" FontSize="12" Margin="0,0,0,5"/>
                                 <TextBlock Text="{DynamicResource S.Simple.Help.Type}" TextWrapping="Wrap"
@@ -3254,12 +3282,15 @@ ValueChanged="Slider_ValueChanged"/>
                                 </Border>
                             </StackPanel>
                         </Border>
+                        </Expander>
                     </StackPanel>
                     </ScrollViewer>
+                    </DockPanel>
                 </Border>
 
                 <!-- ── Result summary / optional preview / actions ─────── -->
-                <Grid Grid.Column="2">
+                <Border Grid.Column="2" Style="{StaticResource SectionBorder}">
+                <Grid x:Name="QuickResults" SizeChanged="QuickResults_SizeChanged">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>  <!-- result summary (leads) -->
                         <RowDefinition Height="10"/>
@@ -3276,9 +3307,37 @@ ValueChanged="Slider_ValueChanged"/>
 
                     <!-- The result leads — keeps the "random map" feel; the template structure stays hidden. -->
                     <StackPanel Grid.Row="0">
-                        <TextBlock Text="{DynamicResource S.Simple.SummaryTitle}" Style="{StaticResource SectionHeader}"/>
-                        <TextBlock x:Name="TxtSimpleSummary" TextWrapping="Wrap"
-                                   Foreground="{StaticResource BrushText}" FontSize="12"/>
+                        <TextBlock Text="{DynamicResource S.Simple.SummaryTitle}" Style="{StaticResource SectionHeader}" FontSize="14"/>
+                        <UniformGrid x:Name="QuickMetrics" Columns="3" Margin="0,0,0,10" Visibility="Collapsed">
+                            <UniformGrid.Resources>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="{StaticResource BrushPanelAlt}"/>
+                                    <Setter Property="CornerRadius" Value="8"/>
+                                    <Setter Property="Padding" Value="3,6"/>
+                                </Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{StaticResource BrushTextDim}"/>
+                                    <Setter Property="TextAlignment" Value="Center"/>
+                                    <Setter Property="FontSize" Value="12"/>
+                                </Style>
+                            </UniformGrid.Resources>
+                            <Border Margin="0,0,4,0"><StackPanel>
+                                <TextBlock x:Name="TxtQuickZones" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource BrushCyan}"/>
+                                <TextBlock Text="{DynamicResource S.Plan.Zones}"/>
+                            </StackPanel></Border>
+                            <Border Margin="2,0"><StackPanel>
+                                <TextBlock x:Name="TxtQuickTowns" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource BrushCyan}"/>
+                                <TextBlock Text="{DynamicResource S.Plan.Towns}"/>
+                            </StackPanel></Border>
+                            <Border Margin="4,0,0,0"><StackPanel>
+                                <TextBlock x:Name="TxtQuickLinks" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource BrushCyan}"/>
+                                <TextBlock Text="{DynamicResource S.Plan.Links}"/>
+                            </StackPanel></Border>
+                        </UniformGrid>
+                        <ScrollViewer x:Name="QuickReport" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="186">
+                            <TextBlock x:Name="TxtSimpleSummary" TextWrapping="Wrap" LineHeight="17"
+                                       Foreground="{StaticResource BrushText}" FontSize="12"/>
+                        </ScrollViewer>
                     </StackPanel>
 
                     <!-- Template preview is opt-in (hidden by default) for the "illusion of randomness". -->
@@ -3317,6 +3376,7 @@ ValueChanged="Slider_ValueChanged"/>
                             Content="{DynamicResource S.Simple.OpenAdvanced}"
                             IsEnabled="False" Click="BtnSimpleOpenAdvanced_Click"/>
                 </Grid>
+                </Border>
             </Grid>
         </Border>
 

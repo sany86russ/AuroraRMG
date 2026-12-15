@@ -339,7 +339,7 @@ public static class TemplateCompatibilityValidator
                 IReadOnlyList<Connection> graphConnections = connections;
                 if (template.GameRules?.WinConditions?.Tournament == true)
                 {
-                    var tournamentStarts = zones.Where(z => z.MainObjects?.Any(o => o.Type == "Spawn" && IsPlayer(o.Spawn ?? "")) == true).ToList();
+                    var tournamentStarts = zones.Where(z => z.MainObjects?.Any(KnownValues.IsPlayerStart) == true).ToList();
                     if (tournamentStarts.Count == 2)
                         graphConnections = [.. connections, new Connection { From = tournamentStarts[0].Name, To = tournamentStarts[1].Name, ConnectionType = "Direct" }];
                 }
@@ -357,8 +357,8 @@ public static class TemplateCompatibilityValidator
             foreach (var obj in objects)
                 if (obj.Spawn is { Length: > 0 } spawn)
                 {
-                    if (IsPlayer(spawn)) spawns.Add(spawn);
-                    else if (spawn != "None") Error("spawn.unknown", path + ".zones.mainObjects.spawn", $"Unknown player spawn '{spawn}'.");
+                    if (KnownValues.IsPlayerStart(obj)) spawns.Add(spawn);
+                    else if (spawn != "None" && !IsPlayer(spawn)) Error("spawn.unknown", path + ".zones.mainObjects.spawn", $"Unknown player spawn '{spawn}'.");
                 }
             variantSpawns.Add(spawns);
             if (variantSpawns.Count > 1 && !spawns.SetEquals(variantSpawns[0]))
@@ -407,8 +407,18 @@ public static class TemplateCompatibilityValidator
                             $"A linked Hell Light Spire is unreachable from tournament starts: {string.Join(", ", inaccessible)}.");
                 }
             }
-            if (win?.LostStartCity == true && !objects.Any(o => o.IsKeyObject == true && IsCity(o)))
-                Warn("win.capitalUnverified", path, "Capital defeat is enabled without a key city; legacy start-city semantics need game verification.");
+            if (win?.LostStartCity == true)
+            {
+                var keys = objects.Where(o => o.IsKeyObject == true && IsCity(o)).ToList();
+                if (keys.Count == 0)
+                    Warn("win.capitalUnverified", path, "Capital defeat is enabled without a key city; legacy start-city semantics need game verification.");
+                else
+                {
+                    var missing = spawns.Except(keys.Select(o => o.Type == "Spawn" ? o.Spawn : o.Owner), StringComparer.Ordinal).Order().ToList();
+                    if (missing.Count > 0)
+                        Warn("win.capitalIncomplete", path, $"No key city is assigned to: {string.Join(", ", missing)}.");
+                }
+            }
         }
 
         private void ValidateZone(Zone zone, string path, HashSet<string> names, HashSet<string> connectionNames,
@@ -542,12 +552,22 @@ public static class TemplateCompatibilityValidator
         private void ValidateConnection(Connection connection, string path, HashSet<string> names)
         {
             Known(connection.ConnectionType, KnownValues.ConnectionTypes, path + ".connectionType", verified: true);
-            Nonnegative(connection.GuardValue, path + ".guardValue");
+            // These signed values occur on links in 0.82.10. Their in-game interpretation is
+            // unverified. Keep them intact in imports, but don't allow generating new negatives.
+            if (connection.GuardValue is -2000 or -5000 or -10000)
+                ImportedGuard("guard.nativeValue", path + ".guardValue",
+                    $"Signed connection guard value {connection.GuardValue} occurs in Olden Era templates. Preserve the original value or choose a nonnegative value.");
+            else Nonnegative(connection.GuardValue, path + ".guardValue");
             Nonnegative(connection.GuardWeeklyIncrement, path + ".guardWeeklyIncrement");
             Fraction(connection.GuardRandomization, path + ".guardRandomization");
             Nonnegative(connection.Length, path + ".length");
             if (connection.GuardZone is { Length: > 0 } zone && !names.Contains(zone))
-                Error("reference.zone", path + ".guardZone", $"Unknown guard zone '{zone}'.");
+            {
+                if (zone == "Center")
+                    ImportedGuard("guard.nativeCenter", path + ".guardZone",
+                        "Olden Era templates also use 'Center' without a zone of that name. Preserve the original marker or select an existing zone.");
+                else Error("reference.zone", path + ".guardZone", $"Unknown guard zone '{zone}'.");
+            }
             Known(connection.GuardReaction, ["Aggressive", "Negative", "Common", "Friendly", "Peaceful", "Docile"], path + ".guardReaction", verified: true);
             Known(connection.GatePlacement, ["Random", "Center", "NearZone"], path + ".gatePlacement", verified: true);
             if (connection.GatePlacement == "NearZone") RequiredTarget(connection.GatePlacementArgs, names, path + ".gatePlacementArgs", "zone");
@@ -757,6 +777,8 @@ public static class TemplateCompatibilityValidator
         private void FiniteFloat(double? value, string path)
         { if (value.HasValue && (!double.IsFinite(value.Value) || value > float.MaxValue || value < -float.MaxValue)) Error("number.nativeFloat", path, "Value must fit the native finite float range."); }
 
+        private void ImportedGuard(string code, string path, string message) => issues.Add(new(code, path,
+            mode == TemplateValidationMode.TolerantImport ? TemplateIssueSeverity.Information : TemplateIssueSeverity.Error, message));
         private void Error(string code, string path, string message) => issues.Add(new(code, path,
             mode == TemplateValidationMode.TolerantImport ? TemplateIssueSeverity.Warning : TemplateIssueSeverity.Error, message));
         private void Warn(string code, string path, string message) => issues.Add(new(code, path, TemplateIssueSeverity.Warning, message));

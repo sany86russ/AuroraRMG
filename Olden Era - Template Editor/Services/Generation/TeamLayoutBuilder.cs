@@ -10,12 +10,13 @@ public static class TeamLayoutBuilder
     public static void Apply(Variant variant, GeneratorSettings settings, AlliancePlan plan)
     {
         if (!plan.Enabled || settings.GameEndConditions.VictoryCondition == "win_condition_6" || settings.TournamentRules.Enabled) return;
-        if (settings.ProfileOptions.Alliances.Layout == AllianceLayout.ExistingTopology && settings.NoDirectPlayerConnections && settings.MinNeutralZonesBetweenPlayers > 1)
+        if (!settings.ProfileOptions.UsesRoutePlanning && settings.ProfileOptions.Alliances.Layout == AllianceLayout.ExistingTopology && settings.NoDirectPlayerConnections && settings.MinNeutralZonesBetweenPlayers > 1)
             throw new ArgumentException("The existing-topology alliance overlay cannot guarantee more than one neutral buffer between enemy starts. Choose Team Regions, Team Lanes or Team Arena to enforce the requested depth.");
         if (settings.ProfileOptions.Alliances.Layout == AllianceLayout.ExistingTopology && settings.ProfileOptions.Symmetry == MapSymmetry.Teams)
             throw new ArgumentException("Mirrored team territories require Team Regions, Team Lanes or Team Arena. Existing topology preserves the authored graph and cannot guarantee mirrored roles.");
         var zones = variant.Zones ?? throw new InvalidOperationException("Team layouts need generated zones.");
-        var starts = plan.Slots.ToDictionary(s => s.Player, s => zones.Single(z => z.MainObjects?.Any(o => o.Spawn == $"Player{s.Player}") == true));
+        var starts = plan.Slots.ToDictionary(s => s.Player, s => zones.Single(z =>
+            z.MainObjects?.Any(o => KnownValues.IsPlayerStart(o) && o.Spawn == $"Player{s.Player}") == true));
         var startsByName = starts.ToDictionary(p => p.Value.Name, p => $"Player{p.Key}", StringComparer.Ordinal);
         var oldConnections = variant.Connections ?? [];
         var neutral = zones.Where(z => !startsByName.ContainsKey(z.Name)).ToList();
@@ -52,6 +53,7 @@ public static class TeamLayoutBuilder
             copy.MetaObjectsBiome = new() { Type = "MatchZone", Args = [copy.Name] };
             copy.Layout = "zone_layout_sides";
             copy.GeneratorPosition = null; copy.GeneratorRing = null;
+            copy.GeneratorQuality = NeutralZoneQuality.Low;
             zones.Add(copy); neutral.Add(copy);
             return copy;
         }
@@ -69,6 +71,7 @@ public static class TeamLayoutBuilder
                         Zone source = branches[0][level];
                         var copy = JsonSerializer.Deserialize<Zone>(JsonSerializer.Serialize(source, JsonExport.Options), JsonExport.Options)!;
                         copy.Name = target.Name;
+                        copy.GeneratorQuality = source.GeneratorQuality;
                         foreach (var obj in copy.MainObjects ?? [])
                         {
                             FactionSelectors.RenameZone(obj.Faction, source.Name, copy.Name);
@@ -85,8 +88,7 @@ public static class TeamLayoutBuilder
                     target.GeneratorBranchDepth = level;
                 }
         }
-        int depth = Math.Max(1, settings.MinNeutralZonesBetweenPlayers);
-        depth = Math.Max(depth, settings.ProfileOptions.Tempo == MapTempo.Exploration ? 3 : settings.ProfileOptions.Tempo == MapTempo.Balanced ? 2 : 1);
+        int depth = RoutePlan.TeamDepth(settings);
 
         switch (settings.ProfileOptions.Alliances.Layout)
         {
@@ -100,7 +102,7 @@ public static class TeamLayoutBuilder
                 }
                 // An authored topology without neutral buffers can lose its whole enemy frontier when
                 // no-direct is selected. Supply a common neutral connector instead of isolated teams.
-                if (settings.NoDirectPlayerConnections)
+                if (settings.NoDirectPlayerConnections && !settings.ProfileOptions.UsesRoutePlanning)
                 {
                     EnsureNeutral(1);
                     foreach (var group in plan.Groups) Link(starts[group.Players[0]], neutral[0]);
@@ -109,17 +111,20 @@ public static class TeamLayoutBuilder
             case AllianceLayout.TeamRegions:
                 EnsureNeutral(plan.Groups.Count * depth);
                 Zone? sharedGoal = null;
-                if (settings.ProfileOptions.Symmetry == MapSymmetry.Teams)
+                if (settings.ProfileOptions.Symmetry == MapSymmetry.Teams ||
+                    settings.ProfileOptions.UsesRoutePlanning && neutral.Any(z => z.MainObjects?.Any(o => o.HoldCityWinCon == true) == true))
                 {
                     EnsureNeutral(plan.Groups.Count * depth + 1);
                     sharedGoal = neutral.FirstOrDefault(z => z.MainObjects?.Any(o => o.HoldCityWinCon == true) == true) ?? neutral[^1];
                     sharedGoal.GeneratorAllianceKey = "contested";
-                    EnsureNeutral((int)Math.Ceiling((neutral.Count - 1) / (double)plan.Groups.Count) * plan.Groups.Count + 1);
+                    if (settings.ProfileOptions.Symmetry == MapSymmetry.Teams)
+                        EnsureNeutral((int)Math.Ceiling((neutral.Count - 1) / (double)plan.Groups.Count) * plan.Groups.Count + 1);
                 }
                 var regional = Enumerable.Range(0, plan.Groups.Count).Select(_ => new List<Zone>()).ToArray();
                 int regionIndex = 0;
                 foreach (var zone in neutral.Where(z => !ReferenceEquals(z, sharedGoal))) regional[regionIndex++ % regional.Length].Add(zone);
                 MirrorBranches(regional);
+                if (settings.ProfileOptions.UsesRoutePlanning) PositionBranches(starts, plan, regional, sharedGoal);
                 for (int g = 0; g < regional.Length; g++)
                 {
                     foreach (int player in plan.Groups[g].Players) Link(starts[player], regional[g][0]);
@@ -140,6 +145,7 @@ public static class TeamLayoutBuilder
                 int next = 0;
                 foreach (var zone in neutral.Where(z => !ReferenceEquals(z, arena))) lanes[next++ % lanes.Length].Add(zone);
                 MirrorBranches(lanes);
+                if (settings.ProfileOptions.UsesRoutePlanning) PositionBranches(starts, plan, lanes, arena, individual: !symmetricLanes);
                 for (int p = 0; p < laneCount; p++)
                 {
                     Zone previous = starts[symmetricLanes ? plan.Groups[p].Players[0] : p + 1];
@@ -158,6 +164,7 @@ public static class TeamLayoutBuilder
                 int branch = 0;
                 foreach (var zone in neutral.Where(z => !ReferenceEquals(z, center))) branches[branch++ % branches.Length].Add(zone);
                 MirrorBranches(branches);
+                if (settings.ProfileOptions.UsesRoutePlanning) PositionBranches(starts, plan, branches, center);
                 for (int g = 0; g < branches.Length; g++)
                 {
                     foreach (int player in plan.Groups[g].Players) Link(starts[player], branches[g][0]);
@@ -181,8 +188,8 @@ public static class TeamLayoutBuilder
             }
         }
         variant.Connections = connections;
-        PositionGroups(starts, neutral, plan);
-        RebuildConnectionRoads(variant, settings.GenerateRoads);
+        if (!settings.ProfileOptions.UsesRoutePlanning) PositionGroups(starts, neutral, plan);
+        if (!settings.ProfileOptions.UsesRoutePlanning) RebuildConnectionRoads(variant, settings.GenerateRoads);
     }
 
     private static void AddMirroredPortals(List<Connection> connections, List<Connection> oldConnections,
@@ -218,6 +225,36 @@ public static class TeamLayoutBuilder
             }
     }
 
+    // Keep each group's expansion path between its players and the center. These hints never
+    // enter game JSON. Per-player lanes still group friends together after a seeded shuffle.
+    private static void PositionBranches(Dictionary<int, Zone> starts, AlliancePlan plan,
+        List<Zone>[] branches, Zone? shared, bool individual = false)
+    {
+        if (shared is not null) shared.GeneratorPosition = (.5, .5);
+        int[] order = individual ? plan.Groups.SelectMany(g => g.Players).ToArray() : [];
+        int longest = branches.Max(branch => branch.Count);
+        double sector = Math.Tau / branches.Length;
+        for (int i = 0; i < branches.Length; i++)
+        {
+            double angle = sector * i - Math.PI / 2;
+            IReadOnlyList<int> members = individual ? [order[i]] : plan.Groups[i].Players;
+            for (int m = 0; m < members.Count; m++)
+            {
+                double offset = ((m + .5) / members.Count - .5) * Math.Min(sector * .8, members.Count * .42);
+                Place(starts[members[m]], angle + offset, .42);
+            }
+            var path = branches[individual ? order[i] - 1 : i];
+            for (int level = 0; level < path.Count; level++)
+                Place(path[level], angle, .42 * (longest - level) / (longest + 1));
+        }
+
+        static void Place(Zone zone, double angle, double radius)
+        {
+            zone.GeneratorRing = null;
+            zone.GeneratorPosition = (.5 + radius * Math.Cos(angle), .5 + radius * Math.Sin(angle));
+        }
+    }
+
     private static void PositionGroups(Dictionary<int, Zone> starts, List<Zone> neutral, AlliancePlan plan)
     {
         for (int g = 0; g < plan.Groups.Count; g++)
@@ -238,14 +275,16 @@ public static class TeamLayoutBuilder
         }
     }
 
-    internal static void RebuildConnectionRoads(Variant variant, bool enabled)
+    internal static void RebuildConnectionRoads(Variant variant, bool enabled, bool planned = false)
     {
         foreach (var zone in variant.Zones ?? [])
         {
             if (!enabled) { zone.Roads = null; continue; }
             var roads = (zone.Roads ?? []).Where(r => r.From?.Type != "Connection" && r.To?.Type != "Connection").ToList();
-            var edges = (variant.Connections ?? []).Where(c => c.From == zone.Name || c.To == zone.Name).Where(c => c.Name is not null && ConnectionRules.AllowsTravel(c)).ToList();
-            foreach (var edge in edges)
+            var edges = (variant.Connections ?? []).Where(c => c.From == zone.Name || c.To == zone.Name)
+                .Where(c => c.Name is not null && ConnectionRules.AllowsTravel(c) && (!planned || c.ConnectionType != "GladiatorArena")).ToList();
+            int first = planned && zone.MainObjects is not { Count: > 0 } ? 1 : 0;
+            foreach (var edge in edges.Skip(first))
                 roads.Add(new()
                 {
                     Type = "Dirt", From = zone.MainObjects is { Count: > 0 }

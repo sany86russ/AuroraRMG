@@ -158,6 +158,7 @@ namespace Olden_Era___Template_Editor.Services
             // A "two-cluster" layout is one whose non-proximity/portal adjacency graph
             // has exactly two connected components (each player's isolated cluster).
             bool isTournamentSingleCluster = false;
+            if (template.GameRules?.WinConditions?.Tournament == true)
             {
                 int n0 = orderedZones.Count;
                 var nameIdx0 = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -223,7 +224,7 @@ namespace Olden_Era___Template_Editor.Services
 
         private static void DrawAllianceBadges(DrawingContext dc, RmgTemplate template, List<Zone> zones, Dictionary<string, Point> positions)
         {
-            var memberships = (template.SpawnInfos ?? []).Where(s => !string.IsNullOrWhiteSpace(s.Spawn) && s.AllianceIndex > 0)
+            var memberships = (template.SpawnInfos ?? []).Where(s => s is not null && !string.IsNullOrWhiteSpace(s.Spawn) && s.AllianceIndex > 0)
                 .GroupBy(s => s.Spawn, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().AllianceIndex!.Value, StringComparer.Ordinal);
             foreach (var zone in zones)
             {
@@ -231,7 +232,8 @@ namespace Olden_Era___Template_Editor.Services
                 if (spawn is null || !memberships.TryGetValue(spawn, out int team) || !positions.TryGetValue(zone.Name, out var position)) continue;
                 var brush = new SolidColorBrush(AllianceColors[(team - 1) % AllianceColors.Length]);
                 dc.DrawEllipse(null, new Pen(brush, 3), position, _zoneRadius + 5, _zoneRadius + 5);
-                DrawText(dc, "A" + team, new Point(position.X, position.Y - _zoneRadius - 14), Math.Max(10, _zoneRadius * .38), brush, centered: true);
+                double badgeY = Math.Clamp(position.Y - _zoneRadius - 14, 14, Height - 14);
+                DrawText(dc, "A" + team, new Point(position.X, badgeY), Math.Max(10, _zoneRadius * .38), brush, centered: true);
             }
         }
 
@@ -249,6 +251,20 @@ namespace Olden_Era___Template_Editor.Services
 
         private static Dictionary<string, Point> LayoutZones(List<Zone> zones, List<Connection> connections, MapTopology topology)
         {
+            if (connections.Any(c => c.Name?.StartsWith("Alliance-", StringComparison.Ordinal) == true
+                    || c.Name?.StartsWith("Web-", StringComparison.Ordinal) == true)
+                && zones.All(z => z.GeneratorPosition.HasValue))
+            {
+                var placed = zones.ToDictionary(z => z.Name, z =>
+                    new Point(z.GeneratorPosition!.Value.X * Width, z.GeneratorPosition!.Value.Y * Height), StringComparer.Ordinal);
+                var points = placed.Values.ToArray();
+                double radius = ZoneRadiusMax;
+                for (int i = 0; i < points.Length; i++)
+                    for (int j = 0; j < i; j++)
+                        radius = Math.Min(radius, ((points[i] - points[j]).Length - 8) / 2);
+                _zoneRadius = Math.Max(4, radius);
+                return placed;
+            }
             // For structured topologies use the simple ring layout — it already
             // matches the actual in-game arrangement perfectly.
             // Random and Balanced topologies use GeneratorPosition stamps; Balanced
@@ -1534,10 +1550,14 @@ namespace Olden_Era___Template_Editor.Services
                 adj[c.To].Add(c.From);
             }
 
-            // Arena = the neutral zone every lane converges on (highest Direct degree).
+            // With two players, every intermediate zone also has degree two. Generated lane
+            // edges point towards the arena, so rank shared destinations before degree ties.
+            var arrivals = connections.Where(c => c.Name?.StartsWith("Lane", StringComparison.Ordinal) == true)
+                .ToLookup(c => c.To, StringComparer.Ordinal);
             string? arena = zones
                 .Where(z => z.Name.StartsWith("Neutral-", StringComparison.Ordinal))
-                .OrderByDescending(z => adj[z.Name].Count)
+                .OrderByDescending(z => arrivals[z.Name].Count())
+                .ThenByDescending(z => adj[z.Name].Count)
                 .ThenBy(z => z.Name, StringComparer.Ordinal)
                 .FirstOrDefault()?.Name;
 
@@ -1592,10 +1612,8 @@ namespace Olden_Era___Template_Editor.Services
                 }
             }
 
-            // Defensive: place any unplaced zone at the centre.
-            foreach (var z in zones)
-                if (!positions.ContainsKey(z.Name))
-                    positions[z.Name] = center;
+            if (positions.Count != zones.Count || lanes.Sum(l => l.Count) + 1 != zones.Count)
+                return LayoutZonesRing(zones, connections);
 
             return positions;
 
@@ -2145,10 +2163,10 @@ namespace Olden_Era___Template_Editor.Services
 
         private static void DrawZone(DrawingContext dc, Zone zone, Point pt, bool playerIcon = false)
         {
-            bool isSpawn    = zone.Name.StartsWith("Spawn-",   StringComparison.Ordinal);
+            bool isSpawn    = zone.MainObjects?.Any(o => o?.Type == "Spawn" && Array.IndexOf(KnownValues.SpawnPlayers, o.Spawn) >= 0) == true;
             bool isHub      = string.Equals(zone.Name, "Hub",  StringComparison.Ordinal)
                            || zone.Name.StartsWith("Hub-",     StringComparison.Ordinal);
-            bool isNeutral  = zone.Name.StartsWith("Neutral-", StringComparison.Ordinal);
+            bool isNeutral  = !isSpawn && !isHub;
             bool isHoldCity = IsHoldCityZone(zone);
             int  castles    = CastleCount(zone);
 
@@ -2174,12 +2192,13 @@ namespace Olden_Era___Template_Editor.Services
             if (isHoldCity)
                 outlinePen = new Pen(new SolidColorBrush(Color.FromRgb(255, 215, 0)), 3.5);
 
-            double drawRadius = isHub ? Math.Max(_zoneRadius, HubRadiusMin) : _zoneRadius;
+            double drawRadius = isHub && zone.GeneratorAllianceKey is null ? Math.Max(_zoneRadius, HubRadiusMin) : _zoneRadius;
             dc.DrawEllipse(fillBrush, outlinePen, pt, drawRadius, drawRadius);
 
             if (isHoldCity)
             {
                 DrawHoldCityIcon(dc, pt, drawRadius);
+                if (castles > 1) DrawCastleBadge(dc, pt, drawRadius, castles, GoldBorder);
             }
             else if (isSpawn)
             {
@@ -2327,20 +2346,23 @@ namespace Olden_Era___Template_Editor.Services
 
         // ── Neutral tier styles ──────────────────────────────────────────────────
 
-        private static (Brush Fill, Pen Outline) NeutralTierStyle(Zone zone)
+        internal static NeutralZoneQuality PreviewQuality(Zone zone)
         {
-            // Derive tier from the guarded content pool names, which encode the tier number
-            // directly (e.g. "classic_template_pool_random_t4_item") and are never scaled.
-            //   t4 or t5 → Gold  (High)
-            //   t2       → Bronze (Low)
-            //   anything else / t3 → Silver (Medium)
+            // Versioned profiles replace all pools with the richness selection. Only use pool
+            // names as a hint for external files without original generator metadata.
+            if (zone.GeneratorQuality.HasValue) return zone.GeneratorQuality.Value;
             var pool = zone.GuardedContentPool?.FirstOrDefault() ?? string.Empty;
-            if (pool.Contains("_t4_") || pool.Contains("_t5_"))
-                return (new SolidColorBrush(GoldFill),   new Pen(new SolidColorBrush(GoldBorder),   2.5));
-            if (pool.Contains("_t2_") || pool.Contains("_t1_"))
-                return (new SolidColorBrush(BronzeFill), new Pen(new SolidColorBrush(BronzeBorder), 2.5));
-            return     (new SolidColorBrush(SilverFill), new Pen(new SolidColorBrush(SilverBorder), 2.5));
+            if (pool.Contains("_t4_") || pool.Contains("_t5_")) return NeutralZoneQuality.High;
+            if (pool.Contains("_t2_") || pool.Contains("_t1_")) return NeutralZoneQuality.Low;
+            return NeutralZoneQuality.Medium;
         }
+
+        private static (Brush Fill, Pen Outline) NeutralTierStyle(Zone zone) => PreviewQuality(zone) switch
+        {
+            NeutralZoneQuality.High => (new SolidColorBrush(GoldFill), new Pen(new SolidColorBrush(GoldBorder), 2.5)),
+            NeutralZoneQuality.Low => (new SolidColorBrush(BronzeFill), new Pen(new SolidColorBrush(BronzeBorder), 2.5)),
+            _ => (new SolidColorBrush(SilverFill), new Pen(new SolidColorBrush(SilverBorder), 2.5))
+        };
 
         // ── Player number ────────────────────────────────────────────────────────
         // Shows the player number (1–8) read from the MainObject "spawn" field ("Player1" → "1").
@@ -2389,7 +2411,7 @@ namespace Olden_Era___Template_Editor.Services
         {
             int count = 0;
             foreach (MainObject obj in zone.MainObjects ?? [])
-                if (obj.Type is "City" or "Spawn")
+                if (obj?.Type is "City" or "Spawn")
                     count++;
             return count;
         }

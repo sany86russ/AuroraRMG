@@ -25,12 +25,14 @@ public static class GenerationProfileApplier
     private static readonly double[] GenerationGuardFactors = [1, 1.1, 1.2, 1.3, 1.4, 1.5];
     private static readonly double[] GuardGrowth = [.05, .075, .1, .125, .15, .2];
     // Default.mrmg.json supplies these same richness-selected exact SIDs in all 14 zone classes.
-    // They are profile data for 0.81.04; generation does not require an installed game directory.
+    // Verified against 0.81.04 and 0.82.10. Generation can run without an installed game directory.
     private static readonly string[] GuardedPools = ["template_pool_random_maps_t1", "template_pool_random_maps_t2", "template_pool_random_maps_t3", "template_pool_random_maps_t4", "template_pool_random_maps_t5"];
     private static readonly string[] UnguardedPools = ["template_pool_random_maps_unguarded_t1", "template_pool_random_maps_unguarded_t2", "template_pool_random_maps_unguarded_t3", "template_pool_random_maps_unguarded_t4", "template_pool_random_maps_unguarded_t5"];
     private static readonly string[] ResourcePools = ["content_pool_general_resources_start_zone_very_poor", "content_pool_general_resources_start_zone_poor", "content_pool_general_resources_start_zone_medium", "content_pool_general_resources_start_zone_rich", "content_pool_general_resources_start_zone_rich"];
 
-    public static GeneratorSettings Prepare(GeneratorSettings source)
+    public static GeneratorSettings Prepare(GeneratorSettings source) => Prepare(source, out _);
+
+    internal static GeneratorSettings Prepare(GeneratorSettings source, out AlliancePlan plan)
     {
         ArgumentNullException.ThrowIfNull(source);
         var profile = source.ProfileOptions ?? throw new ArgumentException("Generation profile cannot be null.");
@@ -41,30 +43,50 @@ public static class GenerationProfileApplier
             throw new ArgumentException("Generator settings are missing hero, zone or victory-rule objects. Explicit null values are invalid.");
         if (profile.ProfileId != GenerationProfileOptions.LegacyProfile && !profile.UsesVersionedRules)
             throw new NotSupportedException($"Unknown generation profile '{profile.ProfileId}'. Select a supported profile before exporting.");
+        if (profile.AlgorithmVersion is not (GenerationProfileOptions.PreviousAlgorithm or GenerationProfileOptions.CurrentAlgorithm))
+            throw new NotSupportedException($"Unknown generator algorithm '{profile.AlgorithmVersion}'. Select a supported algorithm before generating.");
+        if (source.PlayerCount is < 1 or > 8 || source.MapSize <= 0 || !Enum.IsDefined(source.Topology))
+            throw new ArgumentException("Choose 1–8 players, a positive map size and a supported topology.");
+        if (source.MinNeutralZonesBetweenPlayers is < 0 or > 47)
+            throw new ArgumentException("The neutral buffer depth must be within 0–47.");
+        if (profile.UsesRoutePlanning && source.ZoneCfg.NeutralZoneCastles is < 0 or > 4)
+            throw new ArgumentException("Neutral zone presets support 0–4 towns. Use the profile town limits for other distributions.");
+        if (source.ZoneCfg.ResourceDensityPercent < 0 || source.ZoneCfg.StructureDensityPercent < 0 ||
+            source.ZoneCfg.NeutralStackStrengthPercent < 0 || source.ZoneCfg.BorderGuardStrengthPercent < 0)
+            throw new ArgumentException("Content densities and guard strengths must be nonnegative.");
+        if (source.ZoneCfg.PlayerZoneCastles is < 0 or > 8 || source.ZoneCfg.HubZoneCastles is < 0 or > 8 ||
+            profile.NeutralTownCount is > 96 || profile.MaximumTownsPerZone is > 8)
+            throw new ArgumentException("Choose up to 8 towns per zone and 96 neutral towns overall.");
+        if (profile.UseAreaBudgets && !profile.UsesVersionedRules)
+            throw new ArgumentException("Area budgets require a versioned Olden Era profile.");
         if (!Enum.IsDefined(profile.Richness) || !Enum.IsDefined(profile.Challenge) || !Enum.IsDefined(profile.Symmetry) || !Enum.IsDefined(profile.Tempo))
             throw new ArgumentException("Generation profile contains an unknown option.");
         if (profile.NeutralTownCount is < 0 || profile.MaximumTownsPerZone is < 0 || profile.InitialUnitIncrement is < 0)
             throw new ArgumentException("Town and initial-unit counts must be nonnegative.");
         if (profile.EnableRivers && (!double.IsFinite(profile.RiverTributarySpacing) || profile.RiverTributarySpacing <= 0))
             throw new ArgumentException("Enabled rivers need positive finite tributary spacing.");
-        if (profile.UsesVersionedRules && (source.HeroSettings.HeroCountMin < 1 || source.HeroSettings.HeroCountMax < source.HeroSettings.HeroCountMin || source.HeroSettings.HeroCountIncrement < 0))
+        if (profile.UsesVersionedRules && !source.SingleHeroMode && (source.HeroSettings.HeroCountMin < 1 || source.HeroSettings.HeroCountMax < source.HeroSettings.HeroCountMin || source.HeroSettings.HeroCountIncrement < 0))
             throw new ArgumentException("Hero limits need a positive starting minimum, maximum at least the minimum, and nonnegative per-town increment.");
-        int ownedStartingTowns = source.PlayerStartsWithCastles ? Math.Max(1, source.ZoneCfg.PlayerZoneCastles) : 1;
-        if (profile.UsesVersionedRules && !source.SingleHeroMode && (long)ownedStartingTowns * source.HeroSettings.HeroCountIncrement > source.HeroSettings.HeroCountMin)
+        int ownedStartingTowns = TemplateGenerator.StartingTownCount(source.PlayerStartsWithCastles, source.ZoneCfg.PlayerZoneCastles);
+        if (profile.UsesVersionedRules && !source.SingleHeroMode && TemplateGenerator.StartingTownGrant(ownedStartingTowns, source.HeroSettings.HeroCountIncrement) > source.HeroSettings.HeroCountMin)
             throw new ArgumentException("The owned starting towns already grant more hero capacity than the requested starting minimum. Increase that minimum or reduce the per-town increment/starting owned towns.");
         bool copied = false;
-        if (!source.Seed.HasValue && profile.TemplateSeed.HasValue)
+        if (profile.UsesRoutePlanning)
+            source = source.CopyForPlanning();
+        else if (!source.Seed.HasValue && profile.TemplateSeed.HasValue)
         {
             source = SettingsSnapshotMapper.Clone(source);
             source.Seed = profile.TemplateSeed;
             profile = source.ProfileOptions;
             copied = true;
         }
-        var plan = AlliancePlan.Resolve(source.PlayerCount, profile.Alliances, source.Seed);
+        plan = AlliancePlan.Resolve(source.PlayerCount, profile.Alliances, source.Seed);
         if (profile.Symmetry == MapSymmetry.Teams && !plan.Enabled)
             throw new ArgumentException("Enable alliance assignments (FFA is also supported) before selecting mirrored team territories, or choose equal starts.");
         bool tournament = source.TournamentRules.Enabled || source.GameEndConditions.VictoryCondition == "win_condition_6";
         bool finalBattle = source.GladiatorArenaRules.Enabled || source.GameEndConditions.VictoryCondition == "win_condition_4";
+        if (profile.UsesRoutePlanning && tournament && (finalBattle || source.GameEndConditions.CityHold || source.GameEndConditions.VictoryCondition == "win_condition_5"))
+            throw new ArgumentException("Isolated tournament starts cannot share a hold city or final arena.");
         if (profile.UsesVersionedRules && finalBattle && (source.PlayerCount != 2 || plan.Enabled && (plan.Groups.Count != 2 || plan.Groups.Any(g => g.Players.Count != 1))))
             throw new ArgumentException("The verified final-battle profile requires two opposing individual players. Choose another victory condition for teams or additional players.");
         if (tournament && (source.PlayerCount != 2 || plan.Enabled && (plan.Groups.Count != 2 || plan.Groups.Any(g => g.Players.Count != 1))))
@@ -73,6 +95,11 @@ public static class GenerationProfileApplier
             throw new ArgumentException("Tournament dates are configured but tournament victory is disabled.");
         if (profile.UseNativeFinalBattleSchedule && source.GameEndConditions.VictoryCondition != "win_condition_4" && !source.GladiatorArenaRules.Enabled)
             throw new ArgumentException("The native final-battle calendar needs final-battle victory enabled.");
+        if (profile.UsesRoutePlanning)
+        {
+            RoutePlan.Prepare(source, plan, tournament);
+            return source;
+        }
         if (!profile.UsesVersionedRules || profile.Tempo is MapTempo.Legacy or MapTempo.EarlyContact || plan.Enabled || tournament) return source;
         // A selected exploration/balanced tempo uses actual neutral buffers. Clone so a generation
         // does not silently change saved UI settings. This is Aurora graph pacing, not AI behavior.
@@ -92,10 +119,12 @@ public static class GenerationProfileApplier
         return prepared;
     }
 
-    public static void Apply(RmgTemplate template, GeneratorSettings settings)
+    public static void Apply(RmgTemplate template, GeneratorSettings settings) =>
+        Apply(template, settings, AlliancePlan.Resolve(settings.PlayerCount, settings.ProfileOptions.Alliances, settings.Seed));
+
+    internal static void Apply(RmgTemplate template, GeneratorSettings settings, AlliancePlan alliance)
     {
         var profile = settings.ProfileOptions;
-        var alliance = AlliancePlan.Resolve(settings.PlayerCount, profile.Alliances, settings.Seed);
         if (alliance.Enabled) { template.SpawnInfos = alliance.ToSpawnInfos(); template.MaxAlliancesCount = alliance.MaximumAlliances; }
         var rules = template.GameRules ??= new();
         var win = rules.WinConditions ??= new();
@@ -122,10 +151,12 @@ public static class GenerationProfileApplier
         foreach (var variant in template.Variants ?? [])
         {
             TeamLayoutBuilder.Apply(variant, settings, alliance);
+            if (profile.UsesRoutePlanning && alliance.Enabled && win.Tournament != true)
+                RoutePlan.FilterPortals(variant, settings, alliance);
             if (win.GladiatorArena == true && settings.PlayerCount == 2
                 && !((variant.Zones ?? []).SelectMany(z => z.MainObjects ?? []).Any(o => o.Type == "GladiatorArena") || (variant.Connections ?? []).Any(c => c.ConnectionType == "GladiatorArena")))
             {
-                var starts = (variant.Zones ?? []).Where(z => z.MainObjects?.Any(o => o.Type == "Spawn" && Array.IndexOf(KnownValues.SpawnPlayers, o.Spawn) >= 0) == true).ToList();
+                var starts = (variant.Zones ?? []).Where(z => z.MainObjects?.Any(KnownValues.IsPlayerStart) == true).ToList();
                 variant.Connections ??= [];
                 variant.Connections.Add(new() { Name = "Final-Battle-Arena", From = starts[0].Name, To = starts[1].Name, ConnectionType = "GladiatorArena" });
             }
@@ -133,7 +164,16 @@ public static class GenerationProfileApplier
             if (profile.NeutralTownCount.HasValue || profile.MaximumTownsPerZone.HasValue)
             {
                 ApplyNeutralTownLimits(template, variant, settings);
-                TeamLayoutBuilder.RebuildConnectionRoads(variant, settings.GenerateRoads);
+                if (!profile.UsesRoutePlanning) TeamLayoutBuilder.RebuildConnectionRoads(variant, settings.GenerateRoads);
+            }
+            if (profile.UsesRoutePlanning)
+            {
+                MandatoryPlacementEdits.FitToFinalZones(template, variant.Zones ?? []);
+                TeamLayoutBuilder.RebuildConnectionRoads(variant, settings.GenerateRoads, planned: true);
+                if (variant.Orientation is { } orientation && variant.Zones is { Count: > 0 } zones)
+                    orientation.RandomAngleStep = 360.0 / zones.Count;
+                if (!settings.GenerateRoads)
+                    foreach (var edge in variant.Connections ?? []) edge.Road = false;
             }
             var roles = profile.UsesVersionedRules ? ApplyEconomyAndProgression(variant, settings) : null;
             if (profile.Symmetry is MapSymmetry.EqualStarts or MapSymmetry.Teams) EqualizeStarts(variant);
@@ -185,9 +225,10 @@ public static class GenerationProfileApplier
         double tempo = profile.Tempo == MapTempo.EarlyContact ? .75 : profile.Tempo == MapTempo.Exploration ? 1.25 : 1;
         foreach (var zone in variant.Zones ?? [])
         {
-            bool start = zone.MainObjects?.Any(o => o.Type == "Spawn" && Array.IndexOf(KnownValues.SpawnPlayers, o.Spawn) >= 0) == true;
+            bool start = zone.MainObjects?.Any(KnownValues.IsPlayerStart) == true;
             bool treasure = zone.Layout?.Contains("treasure", StringComparison.OrdinalIgnoreCase) == true;
-            bool super = (zone.GuardedContentPool ?? []).Any(pool => pool.Contains("_t4", StringComparison.OrdinalIgnoreCase) || pool.Contains("_t5", StringComparison.OrdinalIgnoreCase));
+            bool super = (profile.UsesRoutePlanning && zone.Layout == "zone_layout_center")
+                || (zone.GuardedContentPool ?? []).Any(pool => pool.Contains("_t4", StringComparison.OrdinalIgnoreCase) || pool.Contains("_t5", StringComparison.OrdinalIgnoreCase));
             roles.Add(zone.Name, start ? GuardRole.StartZone : super ? GuardRole.NeutralDangerous : GuardRole.NeutralStandard);
             int[] table = start ? StartRichness : super ? TreasureRichness : treasure ? MidTreasureRichness : BaseRichness;
             double richness = table[(int)profile.Richness] / (double)table[(int)MapRichness.Normal];
@@ -227,7 +268,7 @@ public static class GenerationProfileApplier
         var result = new Dictionary<string, int>(StringComparer.Ordinal);
         var queue = new Queue<string>();
         foreach (var zone in variant.Zones ?? [])
-            if (zone.MainObjects?.Any(o => o.Type == "Spawn" && Array.IndexOf(KnownValues.SpawnPlayers, o.Spawn) >= 0) == true)
+            if (zone.MainObjects?.Any(KnownValues.IsPlayerStart) == true)
             { result[zone.Name] = 0; queue.Enqueue(zone.Name); }
         while (queue.Count > 0)
         {
@@ -239,7 +280,7 @@ public static class GenerationProfileApplier
 
     private static void EqualizeStarts(Variant variant)
     {
-        var starts = (variant.Zones ?? []).Where(z => z.MainObjects?.Any(o => o.Type == "Spawn" && Array.IndexOf(KnownValues.SpawnPlayers, o.Spawn) >= 0) == true).ToList();
+        var starts = (variant.Zones ?? []).Where(z => z.MainObjects?.Any(KnownValues.IsPlayerStart) == true).ToList();
         if (starts.Count == 0) return;
         Zone baseline = starts[0];
         foreach (var zone in starts.Skip(1))
@@ -257,7 +298,8 @@ public static class GenerationProfileApplier
         int largest = alliance.Groups.Max(g => g.Players.Count);
         foreach (var group in alliance.Groups.Where(g => g.Players.Count < largest))
             foreach (var zone in variant.Zones ?? [])
-                if (zone.MainObjects?.Any(o => o.Spawn is { } spawn && group.Players.Any(p => spawn == $"Player{p}")) == true) ScaleEconomy(zone, multiplier);
+                if (zone.MainObjects?.Any(o => KnownValues.IsPlayerStart(o) && group.Players.Any(p => o.Spawn == $"Player{p}")) == true)
+                    ScaleEconomy(zone, multiplier);
     }
 
     private static void ScaleEconomy(Zone zone, double multiplier)
@@ -314,12 +356,29 @@ public static class GenerationProfileApplier
     {
         var profile = settings.ProfileOptions;
         var zones = variant.Zones ?? [];
-        var neutral = zones.Where(z => z.MainObjects?.Any(o => o.Spawn is { } spawn && Array.IndexOf(KnownValues.SpawnPlayers, spawn) >= 0) != true).ToList();
+        var neutral = zones.Where(z => z.MainObjects?.Any(KnownValues.IsPlayerStart) != true).ToList();
         int maximum = profile.MaximumTownsPerZone ?? Math.Max(1, profile.NeutralTownCount ?? neutral.Select(z => z.MainObjects?.Count(o => o.Type == "City") ?? 0).DefaultIfEmpty(0).Max());
+        if (profile.UsesRoutePlanning) maximum = Math.Min(8, maximum);
         int desired = profile.NeutralTownCount ?? neutral.Sum(z => Math.Min(maximum, z.MainObjects?.Count(o => o.Type == "City") ?? 0));
         if (desired > (long)neutral.Count * maximum) throw new ArgumentException("The requested neutral towns do not fit the per-zone maximum. Add neutral zones or increase the maximum.");
         int required = neutral.Sum(z => z.MainObjects?.Count(o => o.Type == "City" && o.HoldCityWinCon == true) ?? 0);
         if (desired < required || maximum == 0 && required > 0) throw new ArgumentException("City-hold victory requires its marked town; the chosen town limit would remove the objective.");
+        if (profile.UsesRoutePlanning && !profile.NeutralTownCount.HasValue)
+        {
+            // A cap is not a request to redistribute towns. Preserve the authored placements,
+            // upgrades, biome bindings and guards of every retained city.
+            foreach (var zone in neutral)
+            {
+                int excess = (zone.MainObjects?.Count(o => o.Type == "City") ?? 0) - maximum;
+                for (int i = (zone.MainObjects?.Count ?? 0) - 1; i >= 0 && excess > 0; i--)
+                    if (zone.MainObjects![i] is { Type: "City", HoldCityWinCon: not true })
+                    {
+                        RemoveObject(zones, zone, i);
+                        excess--;
+                    }
+            }
+            return;
+        }
         foreach (var zone in neutral)
             for (int i = (zone.MainObjects?.Count ?? 0) - 1; i >= 0; i--)
                 if (zone.MainObjects![i].Type == "City" && zone.MainObjects[i].HoldCityWinCon != true) RemoveObject(zones, zone, i);
@@ -362,6 +421,7 @@ public static class GenerationProfileApplier
                     int serial = 1; while (zones.Any(z => z.Name == $"Alliance-Common-{serial}")) serial++;
                     target.Name = $"Alliance-Common-{serial}"; target.MainObjects = []; target.MandatoryContent = null; target.Roads = null;
                     target.GeneratorAllianceKey = "contested"; target.GeneratorBranchDepth = null;
+                    target.GeneratorQuality = anchor.GeneratorQuality;
                     target.ZoneBiome = new() { Type = "FromList", Args = ["Grass"] };
                     target.ContentBiome = new() { Type = "MatchZone", Args = [target.Name] };
                     target.MetaObjectsBiome = new() { Type = "MatchZone", Args = [target.Name] };
@@ -375,6 +435,17 @@ public static class GenerationProfileApplier
                     });
                 }
                 target.MainObjects ??= []; target.MainObjects.Add(NewCity()); remaining--;
+            }
+            if (profile.UsesRoutePlanning && common.Count > 1)
+            {
+                int depth = levels.Length;
+                double radius = .42 / (depth + 1);
+                for (int i = 1; i < common.Count; i++)
+                {
+                    // Free spaces between the inner ends of the mirrored branches.
+                    double angle = (i - .5) * Math.Tau / branchGroups.Count - Math.PI / 2;
+                    common[i].GeneratorPosition = (.5 + radius * Math.Cos(angle), .5 + radius * Math.Sin(angle));
+                }
             }
             return;
         }

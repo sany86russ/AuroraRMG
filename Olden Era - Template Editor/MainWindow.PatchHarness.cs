@@ -26,7 +26,25 @@ public partial class MainWindow
         {
             try
             {
-                if (command == "--make-patch-kit")
+                if (command == "--repair-kit")
+                {
+                    var catalog = await CurrentPatchCatalog(true);
+                    var source = catalog.Source ?? throw new InvalidOperationException("Installed game required.");
+                    ExportDestination.EnsureOutsideGame(directory, source);
+                    if (Directory.Exists(directory) && Directory.EnumerateFileSystemEntries(directory).Any())
+                        throw new IOException("Use a new or empty repair directory.");
+                    Directory.CreateDirectory(directory);
+                    var references = catalog.GetReferenceCatalog();
+                    var paths = PatchAcceptanceSuite.EnumerateCorpus(source.TemplatesPath);
+                    if (!references.IsComplete || paths.Length == 0) throw new InvalidOperationException("Incomplete reference catalog or empty template directory.");
+                    foreach (var (id, options) in new[] { ("technical", new RepairOptions()), ("reviewed", new RepairOptions(true, true, true, true, RelatedLimits: true)) })
+                    {
+                        var report = await TemplateRepairBatch.InspectAsync(paths, references, options);
+                        AtomicFile.WriteAllText(Path.Combine(directory, id + ".json"), JsonSerializer.Serialize(report, JsonOptions), overwrite: false);
+                        if (report.Copies > 0) await TemplateRepairBatch.SaveAsync(Path.Combine(directory, id + ".zip"), report, references);
+                    }
+                }
+                else if (command == "--make-patch-kit")
                 {
                     var receipt = await PatchAcceptanceSuite.RunAsync(directory, await CurrentPatchCatalog(true));
                     if (!receipt.OfflinePassed) throw new InvalidOperationException("Offline acceptance did not pass.");
@@ -56,14 +74,33 @@ public partial class MainWindow
         Services.Export.ExportDestination.EnsureOutsideGame(directory);
         Directory.CreateDirectory(directory);
         var checks = new List<string>();
+        string releaseTag = $"v{Services.Update.UpdateService.CurrentVersion}";
+        Require(TxtVersionBadge.Text == releaseTag && TxtAppTitle.Text == $"AuroraRMG {releaseTag}",
+            "The main window is missing part of the release version.");
+        checks.Add($"Version: main window and badge show {releaseTag}.");
         var catalog = await CurrentPatchCatalog(true);
         SetMode(advanced: false, persist: false);
         CmbSimpleType.SelectedIndex = 0; ApplySimplePlayerSelection(5, false);
         Require(CmbSimpleType.SelectedIndex == 1 && SldSimplePlayers.Value == 5, "Duel options silently clamped the new player count.");
-        CmbSimpleType.SelectedIndex = 5; ApplySimplePlayerSelection(2, false);
+        int previousVictory = CmbSimpleVictory.SelectedIndex;
+        CmbSimpleType.SelectedIndex = 5;
+        Require(!CmbSimpleVictory.IsEnabled && BuildQuickOptions().VictoryCondition == "win_condition_5", "Solo victory was editable or incorrect.");
+        ApplySimplePlayerSelection(2, false);
+        Require(CmbSimpleVictory.IsEnabled && CmbSimpleVictory.SelectedIndex == previousVictory, "Leaving Solo changed victory.");
         Require(CmbSimpleType.SelectedIndex == 1 && SldSimplePlayers.Value == 2, "Solo options silently clamped the new player count.");
         checks.Add("Simple: options can change Duel to five players and Solo to two without clamping.");
+        var soloSettings = CaptureSimpleSettings();
+        soloSettings.Type = (int)QuickGameType.Solo;
+        soloSettings.Victory = Array.IndexOf(OldenEraTemplateEditor.Models.KnownValues.VictoryConditionIds, "win_condition_8");
+        soloSettings.CaptureStableIds();
+        ApplySimpleState(soloSettings);
+        CmbSimpleType.SelectedIndex = (int)QuickGameType.FreeForAll;
+        Require(CmbSimpleVictory.SelectedIndex == soloSettings.Victory, "A loaded Solo document restored a different document's victory.");
+        CmbSimpleVictory.SelectedIndex = previousVictory;
+        checks.Add("Simple: leaving a restored Solo document brings back its own victory setting.");
         _simpleProfileOptions = GenerationProfileOptions.CurrentDefaults();
+        _simpleProfileOptions.AlgorithmVersion = GenerationProfileOptions.PreviousAlgorithm;
+        RefreshSimpleProfile();
         CmbSimpleType.SelectedIndex = 4; SldSimplePlayers.Value = 4; TxtSimpleSeed.Text = "000006C1";
         BtnSimpleGenerate_Click(this, new());
         Require(_lastQuickSettings?.Topology == MapTopology.Lanes && _generatedSettingsSnapshot?.Topology == MapTopology.Lanes
@@ -75,6 +112,76 @@ public partial class MainWindow
         Require(TxtSimpleSummary.Text.Contains(L.Get("S.Topo.Ring")) && _generatedSettingsSnapshot?.Topology == MapTopology.Lanes,
             "Restoring language changed the topology summary or captured input.");
         checks.Add("Preview: effective tempo topology is shown in both languages while the original Lanes input remains captured.");
+        _simpleProfileOptions = GenerationProfileOptions.CurrentDefaults();
+        RefreshSimpleProfile();
+        CmbQuickRichness.SelectedIndex = (int)MapRichness.Rich;
+        CmbQuickChallenge.SelectedIndex = (int)MapChallenge.Hard;
+        CmbQuickTempo.SelectedIndex = (int)MapTempo.Exploration;
+        BtnSimpleGenerate_Click(this, new());
+        Require(_generatedTopology == MapTopology.Lanes && TxtSimpleSummary.Text.Contains(L.Get("S.Topo.Lanes"))
+            && _generatedTemplate?.Variants?[0].Connections?.Any(c => c.Name?.StartsWith("Lane", StringComparison.Ordinal) == true) == true,
+            "Current pacing replaced the requested lanes.");
+        checks.Add("Simple: current pacing preserves the selected lanes in the graph and summary.");
+        Require(_generatedSettingsSnapshot?.ProfileOptions is { Richness: MapRichness.Rich, Challenge: MapChallenge.Hard, Tempo: MapTempo.Exploration }
+            && QuickMetrics.Visibility == Visibility.Visible, "Quick profile controls did not reach the generated snapshot or metrics.");
+        if (SimplePreviewBox.Visibility != Visibility.Visible) BtnSimpleTogglePreview_Click(this, new());
+        await CaptureMainPatchAsync(directory, "current-lanes");
+        var comparisonInput = BuildQuickOptions();
+        comparisonInput.GameType = QuickGameType.FreeForAll;
+        comparisonInput.VictoryCondition = "win_condition_5";
+        var originalTemplate = _generatedTemplate;
+        string originalSeed = TxtSimpleSeed.Text;
+        var compare = new SeedComparisonWindow(comparisonInput, catalog.GetReferenceCatalog());
+        await compare.Loading;
+        await CapturePatchWindowAsync(compare, directory, "seed-comparison", _ =>
+        {
+            Require(compare.Choices.Items.Count == QuickSeedComparison.Count && compare.ApplyButton.IsEnabled &&
+                compare.PlayerRows.Items.Count == 4 && compare.Preview.Source != null, "Candidate ranking or preview was missing.");
+            compare.OriginalButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Require(compare.Choices.SelectedItem is SeedCandidate { IsOriginal: true }, "Could not return to the original seed.");
+            var initial = (SeedCandidate)compare.Choices.SelectedItem;
+            compare.SameSize.IsChecked = compare.SameLayout.IsChecked = true;
+            Require(ReferenceEquals(compare.Choices.SelectedItem, initial) && compare.Choices.Items.Count > 0 && compare.Choices.Items.Cast<SeedCandidate>()
+                .All(c => c.Topology == initial.Topology && c.Settings.MapSize == initial.Settings.MapSize), "Comparison filters changed the reference seed.");
+            compare.SameSize.IsChecked = compare.SameLayout.IsChecked = false;
+            compare.Choices.SelectedIndex = 0;
+        });
+        Require(compare.Selection == null && ReferenceEquals(originalTemplate, CurrentGeneratedTemplate) &&
+            originalSeed == TxtSimpleSeed.Text, "Closing a comparison changed the active document.");
+        var apply = new SeedComparisonWindow(BuildQuickOptions(), catalog.GetReferenceCatalog())
+            { ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual, Left = -6000, Top = 100 };
+        await apply.Loading;
+        apply.Width = apply.MinWidth;
+        apply.Height = apply.MinHeight;
+        apply.ContentRendered += (_, _) =>
+        {
+            if (apply.Choices.Items.Count < 2) { apply.Close(); return; }
+            apply.Choices.SelectedItem = apply.Choices.Items.Cast<SeedCandidate>().First(c => !c.IsOriginal);
+            if (!apply.ApplyButton.IsEnabled) { apply.Close(); return; }
+            apply.ApplyButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        };
+        Require(apply.ShowDialog() == true && apply.Selection != null, "The selected seed could not be applied.");
+        var picked = apply.Selection!;
+        AcceptQuickResult(picked.Options, picked.Settings, picked.Template, picked.Topology);
+        Require(TxtSimpleSeed.Text == picked.Hex && _generatedSettingsSnapshot?.Seed == picked.Options.Seed &&
+            ReferenceEquals(CurrentGeneratedTemplate, picked.Template) && BtnSimpleSave.IsEnabled, "The selected map and saved seed disagree.");
+        checks.Add("Seed comparison: valid candidates, original selection, preview, cancel and apply match the displayed seed.");
+        var exportFolder = Path.Combine(directory, "seed-export");
+        Directory.CreateDirectory(exportFolder);
+        string mapPath = Path.Combine(exportFolder, picked.Template.Name + ".rmg.json");
+        string recipePath = Path.Combine(exportFolder, picked.Template.Name + ".oetgs");
+        var selectedJson = JsonSerializer.Serialize(CurrentGeneratedTemplate, JsonOptions);
+        AtomicFile.WriteAllText(mapPath, selectedJson);
+        AtomicFile.WriteAllText(recipePath, JsonSerializer.Serialize(GatherSettings(simple: true), JsonOptions));
+        var savedInput = ReadAdvancedSettings(recipePath).Snapshot
+            ?? throw new InvalidDataException("A seed comparison must preserve the complete generator input.");
+        var replay = TemplateGenerator.Generate(savedInput);
+        Require(File.ReadAllText(mapPath) == JsonSerializer.Serialize(replay, JsonOptions),
+            "The saved settings do not reproduce the selected seed.");
+        checks.Add($"Seed comparison: replaying {picked.Hex} from its .oetgs reproduces the saved .rmg.json.");
+        CmbQuickChallenge.SelectedIndex = (int)MapChallenge.Easy;
+        Require(QuickMetrics.Visibility == Visibility.Collapsed && !BtnSimpleSave.IsEnabled, "Outdated quick metrics or export remained available.");
+        checks.Add("Simple: quick controls reach the snapshot and invalidate metrics and export on edit.");
         var manualOptions = GenerationProfileOptions.CurrentDefaults();
         manualOptions.Alliances = new() { Enabled = true, Preset = "auto", Slots = [new() { Player = 1, Alliance = 1, Locked = true }, new() { Player = 2, Alliance = 2, Locked = false }] };
         var manualDialog = new GenerationOptionsWindow(manualOptions, 2);
@@ -103,12 +210,15 @@ public partial class MainWindow
             "Real WPF bonuses cannot be generated or reproduced in Balanced tempo.");
         checks.Add("WPF bonus: Balanced tempo and restored settings produce identical JSON.");
         _simpleProfileOptions = GenerationProfileOptions.CurrentDefaults();
+        RefreshSimpleProfile();
         CmbSimpleType.SelectedIndex = 3; SldSimplePlayers.Value = 5; TxtSimpleSeed.Text = "00ABC123";
         _simpleProfileOptions.Alliances = new() { Enabled = true, Preset = "2v2v1", Layout = AllianceLayout.TeamRegions };
         SetMode(false); BtnSimpleGenerate_Click(this, new());
         Require(_generatedTemplate is not null && !_templateOutdated && _generatedSettingsSnapshot is not null, "Simple generation did not finish.");
         Require(_generatedTemplate!.SpawnInfos?.Count == 5, "Odd team assignment was lost in Simple.");
-        RenameGeneratedTemplate("Patch UI verification");
+        // These examples are also visible in the bilingual user guide.
+        bool english = L.CurrentLanguage == Services.Localization.AppLanguage.En;
+        RenameGeneratedTemplate(english ? "Crossroads 2v2v1" : "Перекрёсток 2v2v1");
         Require(!_templateOutdated && _generatedSettingsSnapshot!.TemplateName == _generatedTemplate.Name && _lastQuickSettings?.TemplateName == _generatedTemplate.Name,
             "Renaming a generated template did not update its reproducible input.");
         var generated = _generatedSettingsSnapshot!;
@@ -121,6 +231,13 @@ public partial class MainWindow
         if (SimplePreviewBox.Visibility != Visibility.Visible) BtnSimpleTogglePreview_Click(this, new());
         Require(ImgSimplePreview.Source is not null, "Showing the Simple preview did not render the generated graph.");
         await CaptureMainPatchAsync(directory, "main-simple");
+        var (originalWidth, originalHeight) = (Width, Height);
+        Width = MinWidth; Height = MinHeight;
+        await CaptureMainPatchAsync(directory, "main-compact");
+        Require(ImgSimplePreview.ActualHeight > 60 && BtnSimpleOpenAdvanced.TransformToAncestor((FrameworkElement)Content)
+            .Transform(new Point(0, BtnSimpleOpenAdvanced.ActualHeight)).Y <= ActualHeight, "Compact layout clipped the preview or actions.");
+        Width = originalWidth; Height = originalHeight;
+        checks.Add("Simple: compact preview and actions fit at minimum size.");
         ChkSimplePortals.IsChecked = !ChkSimplePortals.IsChecked;
         Require(_templateOutdated && !BtnSimpleSave.IsEnabled && !BtnSimpleSaveToGame.IsEnabled && !await CanExportGeneratedTemplate(), "Simple stale export was not blocked.");
         checks.Add("Simple: changing portals marks output stale and blocks both export paths.");
@@ -128,6 +245,26 @@ public partial class MainWindow
         var restored = BuildSettings();
         Require(JsonSerializer.Serialize(TemplateGenerator.Generate(restored), JsonExport.Options) == JsonSerializer.Serialize(regenerated, JsonExport.Options), "Opening the captured settings changed generation.");
         checks.Add("Advanced: opening captured settings retains the complete generator input.");
+        CmbMapView.SelectedIndex = Array.FindIndex(TopologyOptions, t => t.Topology == MapTopology.SharedWeb);
+        ChkNoDirectPlayerConn.IsChecked = true;
+        Require(CmbMapView.SelectedIndex >= 0 && CmbTopology.SelectedIndex == CmbMapView.SelectedIndex &&
+            BuildSettings().Topology == MapTopology.SharedWeb && ChkNoDirectPlayerConn.Visibility == Visibility.Visible,
+            "The shared web or advanced isolation setting is missing from the topology selector.");
+        ApplySettings(file);
+        checks.Add("Advanced: shared web and the isolation control are available on both topology selectors.");
+        ChkSingleHeroMode.IsChecked = false;
+        SldPlayerCastles.Value = 2;
+        ChkPlayerStartsWithCastles.IsChecked = true;
+        SldHeroMax.Value = 12;
+        SldHeroMin.Value = 3;
+        SldHeroIncrement.Value = 2;
+        Require(!Validate() && !BtnPreview.IsEnabled && LstValidation.Items.Cast<ValidationMessage>()
+            .Any(m => m.Text == L.Get("S.Repair.HeroCapacity", 2, 2, 4L, 3)), "Owned-town capacity should block invalid hero settings.");
+        SldHeroMin.Value = 4;
+        Require(Validate() && BtnPreview.IsEnabled && LstValidation.Items.Cast<ValidationMessage>()
+            .Any(m => m.Text == L.Get("S.Repair.ExtendedHeroes", 12)), "Extended hero settings should warn without blocking the preview.");
+        ApplySettings(file);
+        checks.Add("Advanced: owned-town hero capacity and the extended maximum are checked before generation.");
         _advancedProfileOptions.TemplateSeed = 424242;
         var changedSeedFile = GatherSettings();
         Require(changedSeedFile.Seed == 424242 && SettingsSnapshotMapper.RestoreSnapshot(changedSeedFile)?.Seed == 424242,
@@ -209,7 +346,7 @@ public partial class MainWindow
         var advancedSeed = BuildSettings().Seed;
         SetMode(advanced: false, persist: false);
         Require(_simpleDocument.Path is null, "Simple settings reused the Advanced document path.");
-        string quickPath = Path.Combine(directory, "settings-quick.oetgs");
+        string quickPath = Path.Combine(directory, english ? "Four roads.oetgs" : "Четыре дороги.oetgs");
         WriteSettingsDocument(quickPath, simple: true);
         string savedQuickSeed = TxtSimpleSeed.Text;
         Require(!File.ReadAllText(quickPath).Contains("privateAdvancedMetadata", StringComparison.Ordinal),
@@ -293,7 +430,7 @@ public partial class MainWindow
         checks.Add("Native editor: applying a real conditional row preserves its selection and branches; duplicate raw properties are rejected.");
         await CapturePatchWindowAsync(new TemplatePropertiesWindow(regenerated), directory, "properties");
         await CapturePatchWindowAsync(new TemplateBulkEditWindow(regenerated), directory, "bulk");
-        var examplePool = new OldenEraTemplateEditor.Models.GamePool { Name = "UI verification pool", Groups = [new() { Weight = 1.5, Content = [new() { Sid = rewardObject.Sid, Weight = .25, Variant = -1 }] }] };
+        var examplePool = new OldenEraTemplateEditor.Models.GamePool { Name = "aurora_scrolls", Groups = [new() { Weight = 1.5, Content = [new() { Sid = rewardObject.Sid, Weight = .25, Variant = -1 }] }] };
         await CapturePatchWindowAsync(new ContentPoolCreatorWindow(regenerated, examplePool), directory, "pool-creator");
         await CapturePatchWindowAsync(new TemplateEditorWindow(regenerated), directory, "editor", window =>
         {
@@ -325,6 +462,42 @@ public partial class MainWindow
         checks.Add("Editor: validation uses installed identifiers and respects separate tournament starts.");
         if (catalog.Source is { Profile.Id: GenerationProfileOptions.CurrentProfile } source)
         {
+            string[] repairSample = ["All Around", "Anarchy", "Eye of the Storm", "Highway", "Jebus Arena",
+                "Jebus Outcast", "Jebus Outcast B x4", "Junction", "Nuclear", "Sworn", "Symphony"];
+            var samplePaths = repairSample.Select(n => Path.Combine(source.TemplatesPath, n + ".rmg.json")).Where(File.Exists).ToArray();
+            if (samplePaths.Length > 0)
+            {
+                var repairs = new TemplateRepairWindow(catalog, samplePaths);
+                await repairs.Loading;
+                Require(repairs.Batch != null && !repairs.Batch.Options.Capitals && !repairs.Batch.Options.Content &&
+                    !repairs.Batch.Options.Objectives && !repairs.Batch.Options.HeroLimit && !repairs.Batch.Options.RelatedLimits,
+                    "Repair preview must start with technical changes only.");
+                repairs.Capitals.IsChecked = repairs.ContentFix.IsChecked = repairs.Objectives.IsChecked = true;
+                repairs.Capitals.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Require(repairs.Batch == null && !repairs.SaveAll.IsEnabled && !repairs.SaveOne.IsEnabled,
+                    "Repair export stayed enabled after the preview settings changed.");
+                repairs.Recheck.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await repairs.Loading;
+                Require(repairs.Batch?.Files.Count == samplePaths.Length, "Rechecking templates lost an input.");
+                repairs.Search.Text = "not-a-template-name-1234";
+                Require(repairs.Files.Items.Count == 0 && !repairs.SaveOne.IsEnabled && !repairs.SaveAll.IsEnabled, "Filtering exposed an outdated selection.");
+                repairs.Search.Text = "Eye of the Storm";
+                repairs.Search.Clear();
+                await CapturePatchWindowAsync(repairs, directory, "template-repair", _ =>
+                {
+                    Require(repairs.Files.Items.Count > 0 && repairs.SaveAll.IsEnabled == (repairs.Batch!.Copies > 0),
+                        "The repair review list or export state is inconsistent.");
+                });
+                checks.Add("Repairs: opt-in gameplay settings, stale export protection, full recheck, search and selection.");
+                var compact = new TemplateRepairWindow(catalog, samplePaths);
+                compact.Width = compact.MinWidth;
+                compact.Height = compact.MinHeight;
+                await compact.Loading;
+                await CapturePatchWindowAsync(compact, directory, "template-repair-compact", _ =>
+                    Require(compact.Files.ActualHeight > 120 && compact.DetailScroll.ActualHeight > 120,
+                        "The compact repairs window has no room for reviewing changes."));
+                checks.Add("Repairs: original issues and suggested changes fit at the minimum window size.");
+            }
             var pandora = catalog.Search("pandora_box", GameContentKind.Object, rmgReferenced: true).Single(entry => entry.Sid == "pandora_box");
             Require(pandora.RewardVariants.Any(reward => reward.RewardApplyType == "OnlySelected")
                 && pandora.RewardVariants.Any(reward => reward.RollChance == 0)
@@ -452,7 +625,7 @@ public partial class MainWindow
 
     private static void VerifyPatchDialogActions(Window window, FrameworkElement root)
     {
-        if (window is not (TemplatePropertiesWindow or GenerationOptionsWindow)) return;
+        if (window is not (TemplatePropertiesWindow or GenerationOptionsWindow or SeedComparisonWindow)) return;
         var actions = VisualDescendants(root).OfType<Button>().Where(button => button.IsCancel || button.IsDefault).ToArray();
         Require(actions.Length == 2, "The dialog action buttons are missing.");
         foreach (var button in actions)

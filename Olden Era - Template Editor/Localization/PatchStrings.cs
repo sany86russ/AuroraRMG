@@ -6,7 +6,7 @@ public static partial class Strings
     {
         foreach (var (key, ru, en) in PatchLabels)
         { Ru.Add(key, ru); En.Add(key, en); }
-        foreach (var (key, ru, en) in NativeEditorLabels.Concat(PatchWorkflowLabels).Concat(TemplatePropertiesLabels).Concat(Patch08210Labels))
+        foreach (var (key, ru, en) in NativeEditorLabels.Concat(PatchWorkflowLabels).Concat(TemplatePropertiesLabels).Concat(Patch08210Labels).Concat(RepairLabels))
         { Ru.Add(key, ru); En.Add(key, en); }
         foreach (var (key, ru, en) in SettingsWorkflowLabels)
         { Ru.Add(key, ru); En.Add(key, en); }
@@ -51,6 +51,24 @@ public static partial class Strings
         ("S.Patch.Previous", "Olden Era 0.81.04", "Olden Era 0.81.04"),
         ("S.Patch.Current", "Olden Era 0.82.10", "Olden Era 0.82.10"),
         ("S.Patch.Field.ProfileId", "Профиль генерации", "Generation profile"),
+        ("S.Patch.Field.AlgorithmVersion", "Алгоритм", "Algorithm"),
+        ("S.Plan.Current", "Aurora 3 · с проверкой маршрутов", "Aurora 3 · checked routes"),
+        ("S.Plan.Previous", "Aurora 2 · прежние шаблоны", "Aurora 2 · earlier templates"),
+        ("S.Plan.PlanHelp", "Aurora 3 сохраняет выбранную схему. При обычном темпе между соперниками будет хотя бы одна нейтральная зона, при исследовании — две. Для старых сидов выберите Aurora 2.", "Aurora 3 keeps the selected layout. Balanced pace leaves at least one neutral zone between opponents, exploration at least two. Select Aurora 2 for earlier seeds."),
+        ("S.Plan.Links", "Переходы", "Passages"),
+        ("S.Plan.Towns", "Нейтр. города", "Neutral towns"),
+        ("S.Plan.Zones", "Зоны", "Zones"),
+        ("S.Plan.AutoSize", "Размер увеличен, чтобы вместить все зоны.", "Map enlarged to accommodate all zones."),
+        ("S.Plan.ExtraZones", "С учётом выбранного темпа и маршрутов на карте будет {0} зон.", "The layout and pace require {0} zones in total."),
+        ("S.Plan.Composition", "Команды {0}", "Teams {0}"),
+        ("S.Plan.NoPortals", "Для дополнительных порталов нет подходящих маршрутов.", "No suitable routes for extra portals."),
+        ("S.Plan.Routes", "Переходов до соперника · {0}–{1}", "Passages to nearest opponent · {0}–{1}"),
+        ("S.Plan.Confirmed", "Версия игры, сборка Steam и контрольные суммы совпадают с проверенным профилем.", "Game version, Steam build and checksums match the inspected profile."),
+        ("S.Plan.Unconfirmed", "Совпадение с проверенным профилем игры не подтверждено.", "No confirmed match with an inspected game profile."),
+        ("S.Plan.MissingAlgorithm", "Выберите поддерживаемый алгоритм генерации.", "Select a supported generation algorithm."),
+        ("S.Plan.TeamOnly", "Для команд выберите командную структуру карты или равные старты.", "Choose a team layout for mirrored teams or select equal starts."),
+        ("S.Plan.Calendar", "Нужно от 1 до 19 дат по возрастанию. Введите дни со 2-го по 256-й.", "Enter 1 to 19 increasing dates from day 2 to 256."),
+        ("S.Plan.Content", "Стартовые зоны {0}  ·  Нейтральные {1}  ·  Порталы {2}", "Starts {0}  ·  Neutral zones {1}  ·  Portals {2}"),
         ("S.Patch.Field.TemplateSeed", "Seed шаблона (пусто — случайный)", "Template seed (empty — random)"),
         ("S.Patch.Field.Richness", "Богатство карты", "Map richness"),
         ("S.Patch.Field.Challenge", "Опасность карты", "Map challenge"),
@@ -98,10 +116,10 @@ public static partial class Strings
         ("S.Patch.MapSymmetry.Asymmetric", "Асимметрия", "Asymmetric"),
         ("S.Patch.MapSymmetry.EqualStarts", "Равные стартовые условия", "Equal starting conditions"),
         ("S.Patch.MapSymmetry.Teams", "Симметрия команд", "Team symmetry"),
-        ("S.Patch.MapTempo.Legacy", "Прежний профиль", "Legacy profile"),
+        ("S.Patch.MapTempo.Legacy", "Прежний темп", "Legacy pace"),
         ("S.Patch.MapTempo.EarlyContact", "Ранний контакт", "Early contact"),
         ("S.Patch.MapTempo.Balanced", "Обычный", "Balanced"),
-        ("S.Patch.MapTempo.Exploration", "Спокойное исследование", "Quiet exploration"),
+        ("S.Patch.MapTempo.Exploration", "Исследование", "Exploration"),
         ("S.Patch.AllianceLayout.ExistingTopology", "Сохранить выбранный вид карты", "Keep selected map topology"),
         ("S.Patch.AllianceLayout.TeamRegions", "Командные территории", "Team regions"),
         ("S.Patch.AllianceLayout.TeamLanes", "Командные коридоры", "Team lanes"),

@@ -97,6 +97,32 @@ public class TemplatePackageTests
     }
 
     [Fact]
+    public async Task ExportsIdentifyTheAlgorithmAndBothSeedsFromTheGenerationSnapshot()
+    {
+        using var fixture = new SyntheticInstalledGame();
+        var input = new GeneratorSettings { ProfileOptions = GenerationProfileOptions.CurrentDefaults(), MapSize = 160 };
+        input.ProfileOptions.TemplateSeed = 123;
+        input.ProfileOptions.GameSeed = 987;
+        var settings = SettingsSnapshotMapper.FromGeneratorSettings(input);
+        settings.ProfileOptions.AlgorithmVersion = GenerationProfileOptions.PreviousAlgorithm;
+        var archive = Path.Combine(fixture.Root, "map.zip");
+        var receipt = await TemplatePackageService.CreateAsync(archive, new(TemplateGenerator.Generate(input), settings));
+        Assert.Equal(GenerationProfileOptions.CurrentAlgorithm, receipt.Manifest.AlgorithmVersion);
+        Assert.Equal(123, receipt.Manifest.TemplateSeed);
+        Assert.Equal(987, receipt.Manifest.GameSeed);
+        using var package = ZipFile.OpenRead(archive);
+        Assert.Contains("Template structure seed: 123", Encoding.UTF8.GetString(Read(package, "run.en.txt")));
+        var diagnostics = Path.Combine(fixture.Root, "diagnostics.zip");
+        await DiagnosticBundleService.CreateAsync(diagnostics, new() { Settings = settings });
+        using var zip = ZipFile.OpenRead(diagnostics);
+        using var document = JsonDocument.Parse(Read(zip, "manifest.json"));
+        var manifest = document.RootElement;
+        Assert.Equal(GenerationProfileOptions.CurrentAlgorithm, manifest.GetProperty("AlgorithmVersion").GetString());
+        Assert.Equal(123, manifest.GetProperty("TemplateSeed").GetInt32());
+        Assert.Equal(987, manifest.GetProperty("GameSeed").GetInt32());
+    }
+
+    [Fact]
     public async Task GenerationProfileAndInstalledDataAuditAreDistinctEvenIfProjectedSettingsWereEdited()
     {
         using var fixture = new SyntheticInstalledGame(); string path = Path.Combine(fixture.Root, "package.zip");

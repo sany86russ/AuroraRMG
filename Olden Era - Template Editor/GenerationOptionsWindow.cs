@@ -60,6 +60,16 @@ public sealed class GenerationOptionsWindow : Window
         Row(map, "S.Patch.Field.ProfileId", profile);
         _commit.Add(() => ResultOptions.ProfileId = (profile.SelectedItem as ComboBoxItem)?.Tag as string
             ?? throw ValueError("ProfileId", "profile"));
+        var algorithm = new ComboBox();
+        algorithm.Items.Add(Item("S.Plan.Current", GenerationProfileOptions.CurrentAlgorithm));
+        algorithm.Items.Add(Item("S.Plan.Previous", GenerationProfileOptions.PreviousAlgorithm));
+        algorithm.SelectedItem = algorithm.Items.Cast<ComboBoxItem>().FirstOrDefault(x => Equals(x.Tag, options.AlgorithmVersion));
+        Row(map, "S.Patch.Field.AlgorithmVersion", algorithm);
+        _currentOnlyControls.Add(map.Children[^1]);
+        _commit.Add(() => ResultOptions.AlgorithmVersion = ResultOptions.UsesVersionedRules
+            ? (algorithm.SelectedItem as ComboBoxItem)?.Tag as string ?? throw new ArgumentException(L.Get("S.Plan.MissingAlgorithm"))
+            : GenerationProfileOptions.PreviousAlgorithm);
+        Help(map, "S.Plan.PlanHelp");
         AddField(map, ResultOptions, nameof(options.TemplateSeed));
         AddField(map, ResultOptions, nameof(options.GameSeed));
         foreach (var name in new[] { "Richness", "Challenge", "Symmetry", "Tempo", "NeutralTownCount", "MaximumTownsPerZone", "IncludeTemplateCard", "AuthorDescription" })
@@ -151,10 +161,10 @@ public sealed class GenerationOptionsWindow : Window
             var days = new List<int>();
             foreach (var token in dates.Text.Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries))
             {
-                if (!int.TryParse(token, out var day) || day < 2 || day > 256) throw ValueError("FinalBattleDay", "2–256");
+                if (!int.TryParse(token, out var day) || day < 2 || day > 256) throw new ArgumentException(L.Get("S.Plan.Calendar"));
                 days.Add(day);
             }
-            if (days.Zip(days.Skip(1)).Any(x => x.First >= x.Second)) throw ValueError("FinalBattleDay", "2…256 ↑");
+            if (days.Count > 19 || days.Zip(days.Skip(1)).Any(x => x.First >= x.Second)) throw new ArgumentException(L.Get("S.Plan.Calendar"));
             ResultOptions.TournamentBattleDays = days;
         });
 
@@ -164,6 +174,14 @@ public sealed class GenerationOptionsWindow : Window
         Help(environment, "S.Patch08210.PortalEnds");
         Help(environment, "S.Patch.AiHelp");
         var install = Tab(tabs, "S.Patch.Source");
+        if (source is not null)
+        {
+            bool confirmed = source.Profile.Status == GameProfileStatus.InspectedGameData;
+            var status = new TextBlock { TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold,
+                Text = L.Get(confirmed ? "S.Plan.Confirmed" : "S.Plan.Unconfirmed"), Margin = new Thickness(0, 0, 0, 12) };
+            status.SetResourceReference(TextBlock.ForegroundProperty, confirmed ? "BrushCyan" : "BrushWarnText");
+            install.Children.Add(status);
+        }
         _gamePath.Text = gamePath; Row(install, "S.Patch.GamePath", _gamePath);
         install.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 16, 0, 8),
             Text = source is null ? L.Get("S.Patch.GameMissing") : L.Get("S.Patch.GameSource", source.VersionMarker ?? L.Get("S.Patch.Unknown"), source.SteamBuildId ?? L.Get("S.Patch.Unknown"), source.TemplatesPath) });
@@ -193,6 +211,9 @@ public sealed class GenerationOptionsWindow : Window
     internal void CommitDraft()
     {
         foreach (var commit in _commit) commit();
+        if (!ResultOptions.UsesVersionedRules) ResultOptions.UseAreaBudgets = false;
+        if (ResultOptions.Symmetry == MapSymmetry.Teams && (!ResultOptions.Alliances.Enabled || ResultOptions.Alliances.Layout == AllianceLayout.ExistingTopology))
+            throw new ArgumentException(L.Get("S.Plan.TeamOnly"));
         Services.Generation.AlliancePlan.Resolve(ResultPlayerCount, ResultOptions.Alliances, ResultOptions.TemplateSeed);
         if (ResultGameInstallPath.Length > 0 && !File.Exists(Path.Combine(ResultGameInstallPath, "HeroesOldenEra_Data", "StreamingAssets", "Core.zip")))
             throw new ArgumentException(L.Get("S.Patch.GameMissing"));
@@ -266,7 +287,7 @@ public sealed class GenerationOptionsWindow : Window
                 else throw new ArgumentException(L.Get("S.Patch.InvalidSeed"));
                 return;
             }
-            if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) || !double.IsFinite(number)) throw ValueError(propertyName, "number");
+            if (!Services.NumericInput.TryDouble(value, out var number)) throw ValueError(propertyName, "number");
             var (min, max) = propertyName switch { "SmallerTeamEconomyMultiplier" => (1.0, 8.0), "RiverTributarySpacing" => (1.0, 1000.0),
                 "FinalBattleDay" => (2.0, 256.0), "MaximumTownsPerZone" => (0.0, 8.0), "NeutralTownCount" => (0.0, 96.0), _ => (0.0, 100.0) };
             if (number < min || number > max || type == typeof(int) && number != Math.Truncate(number)) throw ValueError(propertyName, $"{min}–{max}");

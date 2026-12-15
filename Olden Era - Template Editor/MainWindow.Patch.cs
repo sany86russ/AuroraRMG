@@ -18,7 +18,7 @@ namespace Olden_Era___Template_Editor;
 public partial class MainWindow
 {
     private GenerationProfileOptions _simpleProfileOptions = GenerationProfileOptions.CurrentDefaults();
-    private GenerationProfileOptions _advancedProfileOptions = new();
+    private GenerationProfileOptions _advancedProfileOptions = GenerationProfileOptions.CurrentDefaults();
     private GenerationProfileOptions ActiveProfileOptions => IsSimpleMode ? _simpleProfileOptions : _advancedProfileOptions;
     private GameCatalog? _patchCatalog;
     private bool _patchHooksReady;
@@ -44,6 +44,11 @@ public partial class MainWindow
         }
         Add("S.Patch.Options", OpenGenerationOptions);
         Add("S.Patch.CatalogTitle", OpenGameCatalog);
+        Add("S.Repair.Title", async () =>
+        {
+            var catalog = await CurrentPatchCatalog(true);
+            new TemplateRepairWindow(catalog) { Owner = this }.ShowDialog();
+        });
         Add("S.Patch.Package", ExportTemplatePackage);
         Add("S.Patch.Batch", GenerateTemplateBatch);
         Add("S.Patch.BatchCurrentPresets", () => GenerateTemplateBatch("presets"));
@@ -67,9 +72,20 @@ public partial class MainWindow
         ChkSimplePortals.SetResourceReference(ToolTipProperty, "S.Patch.PortalsHelp");
         ChkRandomPortals.SetResourceReference(ToolTipProperty, "S.Patch.PortalsHelp");
         Loaded += (_, _) => _patchHooksReady = true;
-        CmbSimpleType.SelectionChanged += (_, _) => UpdateSimplePlayerLimits();
+        CmbSimpleType.SelectionChanged += (_, _) =>
+        {
+            if (_refreshingLists || _applyingSettings) return;
+            UpdateSimplePlayerLimits();
+            if (CmbSimpleType.SelectedIndex != (int)QuickGameType.Team)
+            {
+                _simpleProfileOptions.Alliances.Enabled = false;
+                if (_simpleProfileOptions.Symmetry == MapSymmetry.Teams) _simpleProfileOptions.Symmetry = MapSymmetry.EqualStarts;
+            }
+        };
         UpdateSimplePlayerLimits();
     }
+
+    private int? _victoryBeforeSolo;
 
     private void UpdateSimplePlayerLimits()
     {
@@ -77,6 +93,71 @@ public partial class MainWindow
         SldSimplePlayers.Maximum = solo ? 1 : duel ? 2 : 8;
         SldSimplePlayers.Minimum = solo ? 1 : 2;
         SldSimplePlayers.IsEnabled = !solo && !duel;
+        CmbSimpleVictory.IsEnabled = !solo;
+        if (solo)
+        {
+            _victoryBeforeSolo ??= CmbSimpleVictory.SelectedIndex;
+            CmbSimpleVictory.SelectedIndex = Array.IndexOf(KnownValues.VictoryConditionIds, "win_condition_5");
+        }
+        else if (_victoryBeforeSolo is int previous)
+        {
+            _victoryBeforeSolo = null;
+            CmbSimpleVictory.SelectedIndex = previous;
+        }
+    }
+
+    private async void QuickProfile_Click(object sender, RoutedEventArgs e) => await RunPatchOperation(OpenGenerationOptions);
+
+    private async void CompareSeeds_Click(object sender, RoutedEventArgs e) => await RunPatchOperation(async () =>
+    {
+        if (!ValidateSimpleSelections()) return;
+        var catalog = await CurrentPatchCatalog();
+        if (!IsSimpleMode || !ValidateSimpleSelections()) return;
+        var window = new SeedComparisonWindow(BuildQuickOptions(), catalog.GetReferenceCatalog()) { Owner = this };
+        if (window.ShowDialog() == true && window.Selection is { } choice)
+            AcceptQuickResult(choice.Options, choice.Settings, choice.Template, choice.Topology);
+    });
+
+    private void RefreshSimpleProfile()
+    {
+        bool previous = _refreshingLists;
+        _refreshingLists = true;
+        try
+        {
+            var options = _simpleProfileOptions;
+            QuickTuning.Visibility = options.UsesVersionedRules ? Visibility.Visible : Visibility.Collapsed;
+            var name = options.ProfileId switch
+            {
+                GenerationProfileOptions.CurrentProfile => L.Get("S.Patch.Current"),
+                GenerationProfileOptions.PreviousProfile => L.Get("S.Patch.Previous"),
+                GenerationProfileOptions.LegacyProfile => L.Get("S.Patch.Legacy"),
+                _ => L.Get("S.Patch.Unknown")
+            };
+            string algorithm = options.UsesVersionedRules ? options.AlgorithmVersion switch
+            {
+                GenerationProfileOptions.CurrentAlgorithm => "  ·  Aurora 3",
+                GenerationProfileOptions.PreviousAlgorithm => "  ·  Aurora 2",
+                _ => "  ·  ?"
+            } : "";
+            BtnQuickProfile.Content = name + algorithm + "   ⚙";
+            void Fill<T>(ComboBox box, T selected) where T : struct, Enum
+            {
+                box.ItemsSource = Enum.GetValues<T>().Select(value => L.Get($"S.Patch.{typeof(T).Name}.{value}")).ToArray();
+                box.SelectedIndex = Array.IndexOf(Enum.GetValues<T>(), selected);
+            }
+            Fill(CmbQuickRichness, options.Richness);
+            Fill(CmbQuickChallenge, options.Challenge);
+            Fill(CmbQuickTempo, options.Tempo);
+        }
+        finally { _refreshingLists = previous; }
+    }
+
+    private void QuickTuning_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_refreshingLists || sender is not ComboBox { SelectedIndex: >= 0 } control) return;
+        if (control == CmbQuickRichness) _simpleProfileOptions.Richness = (MapRichness)control.SelectedIndex;
+        if (control == CmbQuickChallenge) _simpleProfileOptions.Challenge = (MapChallenge)control.SelectedIndex;
+        if (control == CmbQuickTempo) _simpleProfileOptions.Tempo = (MapTempo)control.SelectedIndex;
     }
 
     private void InvalidatePatchResult(RoutedEventArgs e)
@@ -153,13 +234,16 @@ public partial class MainWindow
         {
             _simpleProfileOptions = window.ResultOptions.Clone();
             ApplySimplePlayerSelection(window.ResultPlayerCount, _simpleProfileOptions.Alliances.Enabled);
-            if (_simpleProfileOptions.TemplateSeed is int seed) TxtSimpleSeed.Text = unchecked((uint)seed).ToString("X8");
+            TxtSimpleSeed.Text = unchecked((uint)(_simpleProfileOptions.TemplateSeed ?? NewSeed())).ToString("X8");
+            RefreshSimpleProfile();
             SaveSimpleState();
         }
         else
         {
             _advancedProfileOptions = window.ResultOptions.Clone();
+            UpdateIsolateDescVisibility();
             SldPlayers.Value = window.ResultPlayerCount;
+            Validate();
             AppSettings.Current.Save();
         }
         MarkDirty(); _patchCatalog = null;
@@ -328,8 +412,9 @@ public partial class MainWindow
     {
         if (CurrentGeneratedTemplate is not { } template) { MessageBox.Show(L.Get("S.Patch.NeedsGenerated"), Title); return Task.CompletedTask; }
         var report = TemplateBalanceReport.Analyze(template);
-        var text = FormatAnalysis(template) + "\n\n" + string.Join("\n", report.Players.Select(p =>
+        var text = FormatAnalysis(template, report) + "\n\n" + string.Join("\n\n", report.Players.Select(p =>
             L.Get("S.Patch.BalancePlayer", p.SpawnId, p.AllianceKey, p.StartingCities, p.StartingResourceValue, p.StartingAreaCoefficient, p.NearestOpponentHops, p.ClosestCastleGuardBudget?.ToString() ?? "—")
+            + (report.HasHoldObjective ? "\n" + L.Get("S.Patch.BalanceObjective", p.ObjectiveHops?.ToString() ?? "—", p.ObjectiveGuardBudget?.ToString("N0", L.Culture) ?? "—") : "")
             + "\n" + L.Get("S.Patch.BalanceTreasure", p.TreasureHops?.ToString() ?? "—", p.ClosestTreasureGuardBudget?.ToString() ?? "—")))
             + "\n\n" + string.Join("\n", report.Teams.Select(t => L.Get("S.Patch.BalanceTeam", t.AllianceKey, string.Join(", ", t.Players), t.StartingCities, t.StartingResources, t.StartingAreaCoefficient, t.NearestOpponentHops)))
             + "\n\n" + L.Get("S.Patch.BalancePortalHelp") + "\n" + string.Join("\n", report.Portals.Select(p =>

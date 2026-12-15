@@ -94,6 +94,65 @@ public class BalanceReportTests
     }
 
     [Fact]
+    public void HoldCityComparesShortestPathAndCheapestGuardPathSeparately()
+    {
+        var goal = Neutral("Goal", 100, true);
+        goal.MainObjects![0].HoldCityWinCon = true;
+        var map = Template([Spawn("A", "Player1", 100), Spawn("B", "Player2", 100), goal, Neutral("Detour", 0)],
+            [new() { From = "A", To = "Goal", GuardValue = 400 },
+             new() { From = "A", To = "Detour", GuardValue = 20 },
+             new() { From = "Detour", To = "Goal", GuardValue = 30 },
+             new() { From = "B", To = "Goal", GuardValue = 200 },
+             new() { From = "A", To = "Goal", ConnectionType = "Proximity" }]);
+        var report = TemplateBalanceReport.Analyze(map);
+        Assert.All(report.Players, player => Assert.Equal(1, player.ObjectiveHops));
+        Assert.Equal(50L, report.Players[0].ObjectiveGuardBudget);
+        Assert.Equal(200L, report.Players[1].ObjectiveGuardBudget);
+        Assert.Contains(report.Findings, f => f.Key == "S.Bal.Find.GoalUneven");
+        Assert.True(report.Score < 100 && report.TeamScore < 100);
+        map.Variants![0].Connections = [Conn("A", "B")];
+        var broken = TemplateBalanceReport.Analyze(map);
+        Assert.Equal(0, broken.Score);
+        Assert.Equal(0, broken.TeamScore);
+        Assert.Contains(broken.Findings, f => f.Key == "S.Bal.Find.GoalMissing");
+    }
+
+    [Fact]
+    public void HoldRuleControlsWhetherTheObjectiveIsRequiredOrIgnored()
+    {
+        var goal = Neutral("Goal", 100, true);
+        goal.MainObjects![0].HoldCityWinCon = true;
+        var map = Template([Spawn("A", "Player1", 100), Spawn("B", "Player2", 100), goal],
+            [Conn("A", "Goal"), Conn("B", "Goal")]);
+        map.GameRules = new() { WinConditions = new() { CityHold = false } };
+        var disabled = TemplateBalanceReport.Analyze(map);
+        Assert.False(disabled.HasHoldObjective);
+        Assert.All(disabled.Players, p => Assert.Null(p.ObjectiveHops));
+        Assert.Equal(100, disabled.Score);
+        map.GameRules.WinConditions.CityHold = true;
+        goal.MainObjects[0].HoldCityWinCon = false;
+        var missing = TemplateBalanceReport.Analyze(map);
+        Assert.True(missing.HasHoldObjective);
+        Assert.Contains(missing.Findings, f => f.Key == "S.Bal.Find.GoalMissing");
+        Assert.Equal(0, missing.Score);
+        Assert.Equal(0, missing.TeamScore);
+    }
+
+    [Fact]
+    public void OwnedCitiesAndBrokenPortalsDoNotCreateNeutralTargetsOrRoutes()
+    {
+        var owned = Neutral("C", 100, true);
+        owned.MainObjects![0].Owner = "Player1";
+        var map = Template([Spawn("A", "Player1", 100), Spawn("B", "Player2", 100), owned],
+            [Conn("A", "C"), Conn("B", "C"), new() { From = "A", To = "Gone", ConnectionType = "Portal" },
+             new() { From = "B", To = "B", ConnectionType = "Portal" }]);
+        var report = TemplateBalanceReport.Analyze(map);
+        Assert.Empty(report.Portals);
+        Assert.All(report.Players, player => Assert.Null(player.CastleHops));
+        Assert.Equal(0, TemplateContentSummary.Analyze(map).CastleZones);
+    }
+
+    [Fact]
     public void Analyze_SinglePlayer_IsNotApplicable()
     {
         var report = TemplateBalanceReport.Analyze(Template(

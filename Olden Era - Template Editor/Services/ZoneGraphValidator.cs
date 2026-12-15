@@ -115,8 +115,7 @@ namespace Olden_Era___Template_Editor.Services
             foreach (var z in zones)
             foreach (var mo in z.MainObjects ?? [])
             {
-                if (string.IsNullOrEmpty(mo.Spawn)) continue;
-                if (System.Array.IndexOf(KnownValues.SpawnPlayers, mo.Spawn) < 0) continue;
+                if (!KnownValues.IsPlayerStart(mo)) continue;
                 if (!present.Add(mo.Spawn!)) issues.Add(L("S.V.DupSpawn", mo.Spawn!));
             }
 

@@ -232,6 +232,10 @@ namespace OldenEraTemplateEditor.Models
             "Spawn",
         ];
 
+        /// <summary>A City may reference a player in its spawn field without creating a start.</summary>
+        public static bool IsPlayerStart(MainObject? obj) => obj is { Type: "Spawn", Spawn: { } player }
+            && System.Array.IndexOf(SpawnPlayers, player) >= 0;
+
         /// <summary>Known values for MainObject.Spawn (player slots).</summary>
         public static readonly string[] SpawnPlayers =
         [

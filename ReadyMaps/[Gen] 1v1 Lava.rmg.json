@@ -1,14 +1,14 @@
 {
   "name": "1v1 Lava",
   "gameMode": "Classic",
-  "description": "Игроки: 2; альянсы: FFA. Размер: 144 × 144. Победа: Стандартные условия. Герои: 4–8. Богатство: Обычная; опасность карты: Обычная; темп: Прежний профиль. Seed: 000006C1; профиль: olden-era-0.82.10; алгоритм: aurora-generator-2.",
+  "description": "Игроки: 2; альянсы: FFA. Размер: 144 × 144. Победа: Стандартные условия. Герои: 4–8. Богатство: Обычная; опасность карты: Обычная; темп: Прежний темп. Seed: 000006C1; профиль: olden-era-0.82.10; алгоритм: aurora-generator-3.",
   "displayWinCondition": "win_condition_1",
   "descBlocks": {
     "blocks": [
       {
         "type": "text",
         "p": [
-          "Игроки: 2; альянсы: FFA. Размер: 144 × 144. Победа: Стандартные условия. Герои: 4–8. Богатство: Обычная; опасность карты: Обычная; темп: Прежний профиль. Seed: 000006C1; профиль: olden-era-0.82.10; алгоритм: aurora-generator-2."
+          "Игроки: 2; альянсы: FFA. Размер: 144 × 144. Победа: Стандартные условия. Герои: 4–8. Богатство: Обычная; опасность карты: Обычная; темп: Прежний темп. Seed: 000006C1; профиль: olden-era-0.82.10; алгоритм: aurora-generator-3."
         ]
       },
       {
@@ -154,8 +154,8 @@
           "guardedContentValuePerArea": 1794,
           "unguardedContentValue": 40249,
           "unguardedContentValuePerArea": 358,
-          "resourcesValue": 32199,
-          "resourcesValuePerArea": 269,
+          "resourcesValue": 64398,
+          "resourcesValuePerArea": 538,
           "mainObjects": [
             {
               "type": "Spawn",
@@ -204,6 +204,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -287,8 +288,8 @@
           "guardedContentValuePerArea": 3095,
           "unguardedContentValue": 74058,
           "unguardedContentValuePerArea": 639,
-          "resourcesValue": 41658,
-          "resourcesValuePerArea": 299,
+          "resourcesValue": 83315,
+          "resourcesValuePerArea": 598,
           "mainObjects": [
             {
               "type": "City",
@@ -339,6 +340,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -353,6 +355,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -436,8 +439,8 @@
           "guardedContentValuePerArea": 1794,
           "unguardedContentValue": 40249,
           "unguardedContentValuePerArea": 358,
-          "resourcesValue": 32199,
-          "resourcesValuePerArea": 269,
+          "resourcesValue": 64398,
+          "resourcesValuePerArea": 538,
           "mainObjects": [
             {
               "type": "Spawn",
@@ -486,6 +489,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -569,8 +573,8 @@
           "guardedContentValuePerArea": 1794,
           "unguardedContentValue": 30589,
           "unguardedContentValuePerArea": 269,
-          "resourcesValue": 22137,
-          "resourcesValuePerArea": 188,
+          "resourcesValue": 44274,
+          "resourcesValuePerArea": 376,
           "mainObjects": [
             {
               "type": "City",
@@ -621,6 +625,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -635,6 +640,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -718,8 +724,8 @@
           "guardedContentValuePerArea": 1794,
           "unguardedContentValue": 30589,
           "unguardedContentValuePerArea": 269,
-          "resourcesValue": 22137,
-          "resourcesValuePerArea": 188,
+          "resourcesValue": 44274,
+          "resourcesValuePerArea": 376,
           "mainObjects": [
             {
               "type": "City",
@@ -770,6 +776,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -784,6 +791,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [

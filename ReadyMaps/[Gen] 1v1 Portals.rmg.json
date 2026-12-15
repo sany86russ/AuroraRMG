@@ -1,14 +1,14 @@
 {
   "name": "1v1 Portals",
   "gameMode": "Classic",
-  "description": "Игроки: 2; альянсы: FFA. Размер: 160 × 160. Победа: Стандартные условия. Герои: 4–8. Богатство: Обычная; опасность карты: Обычная; темп: Прежний профиль. Seed: 000006C1; профиль: olden-era-0.82.10; алгоритм: aurora-generator-2.",
+  "description": "Игроки: 2; альянсы: FFA. Размер: 160 × 160. Победа: Стандартные условия. Герои: 4–8. Богатство: Обычная; опасность карты: Обычная; темп: Прежний темп. Seed: 000006C1; профиль: olden-era-0.82.10; алгоритм: aurora-generator-3.",
   "displayWinCondition": "win_condition_1",
   "descBlocks": {
     "blocks": [
       {
         "type": "text",
         "p": [
-          "Игроки: 2; альянсы: FFA. Размер: 160 × 160. Победа: Стандартные условия. Герои: 4–8. Богатство: Обычная; опасность карты: Обычная; темп: Прежний профиль. Seed: 000006C1; профиль: olden-era-0.82.10; алгоритм: aurora-generator-2."
+          "Игроки: 2; альянсы: FFA. Размер: 160 × 160. Победа: Стандартные условия. Герои: 4–8. Богатство: Обычная; опасность карты: Обычная; темп: Прежний темп. Seed: 000006C1; профиль: olden-era-0.82.10; алгоритм: aurora-generator-3."
         ]
       },
       {
@@ -154,8 +154,8 @@
           "guardedContentValuePerArea": 1807,
           "unguardedContentValue": 40824,
           "unguardedContentValuePerArea": 361,
-          "resourcesValue": 32659,
-          "resourcesValuePerArea": 271,
+          "resourcesValue": 65319,
+          "resourcesValuePerArea": 542,
           "mainObjects": [
             {
               "type": "Spawn",
@@ -208,6 +208,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -222,6 +223,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -236,6 +238,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -246,6 +249,21 @@
                 "type": "Connection",
                 "args": [
                   "Rnd-B-C"
+                ]
+              }
+            },
+            {
+              "type": "Dirt",
+              "from": {
+                "type": "MainObject",
+                "args": [
+                  "0"
+                ]
+              },
+              "to": {
+                "type": "Connection",
+                "args": [
+                  "Portal-E-B"
                 ]
               }
             }
@@ -319,8 +337,8 @@
           "guardedContentValuePerArea": 903,
           "unguardedContentValue": 20412,
           "unguardedContentValuePerArea": 180,
-          "resourcesValue": 12247,
-          "resourcesValuePerArea": 108,
+          "resourcesValue": 24494,
+          "resourcesValuePerArea": 216,
           "mainObjects": [
             {
               "type": "City",
@@ -375,6 +393,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -389,6 +408,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -403,6 +423,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -417,6 +438,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -427,6 +449,21 @@
                 "type": "Connection",
                 "args": [
                   "Rnd-D-F"
+                ]
+              }
+            },
+            {
+              "type": "Dirt",
+              "from": {
+                "type": "MainObject",
+                "args": [
+                  "0"
+                ]
+              },
+              "to": {
+                "type": "Connection",
+                "args": [
+                  "Portal-F-D"
                 ]
               }
             }
@@ -500,8 +537,8 @@
           "guardedContentValuePerArea": 1807,
           "unguardedContentValue": 31026,
           "unguardedContentValuePerArea": 271,
-          "resourcesValue": 22453,
-          "resourcesValuePerArea": 189,
+          "resourcesValue": 44907,
+          "resourcesValuePerArea": 379,
           "mainObjects": [
             {
               "type": "City",
@@ -556,6 +593,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -570,6 +608,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -584,6 +623,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -598,6 +638,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -608,6 +649,21 @@
                 "type": "Connection",
                 "args": [
                   "Rnd-E-C"
+                ]
+              }
+            },
+            {
+              "type": "Dirt",
+              "from": {
+                "type": "MainObject",
+                "args": [
+                  "0"
+                ]
+              },
+              "to": {
+                "type": "Connection",
+                "args": [
+                  "Portal-E-B"
                 ]
               }
             }
@@ -681,8 +737,8 @@
           "guardedContentValuePerArea": 1807,
           "unguardedContentValue": 40824,
           "unguardedContentValuePerArea": 361,
-          "resourcesValue": 32659,
-          "resourcesValuePerArea": 271,
+          "resourcesValue": 65319,
+          "resourcesValuePerArea": 542,
           "mainObjects": [
             {
               "type": "Spawn",
@@ -735,6 +791,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -749,6 +806,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -763,6 +821,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -773,6 +832,21 @@
                 "type": "Connection",
                 "args": [
                   "Rnd-A-F"
+                ]
+              }
+            },
+            {
+              "type": "Dirt",
+              "from": {
+                "type": "MainObject",
+                "args": [
+                  "0"
+                ]
+              },
+              "to": {
+                "type": "Connection",
+                "args": [
+                  "Portal-C-A"
                 ]
               }
             }
@@ -846,8 +920,8 @@
           "guardedContentValuePerArea": 903,
           "unguardedContentValue": 20412,
           "unguardedContentValuePerArea": 180,
-          "resourcesValue": 12247,
-          "resourcesValuePerArea": 108,
+          "resourcesValue": 24494,
+          "resourcesValuePerArea": 216,
           "mainObjects": [
             {
               "type": "City",
@@ -902,6 +976,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -916,6 +991,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -930,6 +1006,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -940,6 +1017,21 @@
                 "type": "Connection",
                 "args": [
                   "Rnd-B-C"
+                ]
+              }
+            },
+            {
+              "type": "Dirt",
+              "from": {
+                "type": "MainObject",
+                "args": [
+                  "0"
+                ]
+              },
+              "to": {
+                "type": "Connection",
+                "args": [
+                  "Portal-C-A"
                 ]
               }
             }
@@ -1013,8 +1105,8 @@
           "guardedContentValuePerArea": 1807,
           "unguardedContentValue": 31026,
           "unguardedContentValuePerArea": 271,
-          "resourcesValue": 22453,
-          "resourcesValuePerArea": 189,
+          "resourcesValue": 44907,
+          "resourcesValuePerArea": 379,
           "mainObjects": [
             {
               "type": "City",
@@ -1069,6 +1161,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -1083,6 +1176,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -1097,6 +1191,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -1111,6 +1206,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -1125,6 +1221,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -1135,6 +1232,21 @@
                 "type": "Connection",
                 "args": [
                   "Rnd-C-F"
+                ]
+              }
+            },
+            {
+              "type": "Dirt",
+              "from": {
+                "type": "MainObject",
+                "args": [
+                  "0"
+                ]
+              },
+              "to": {
+                "type": "Connection",
+                "args": [
+                  "Portal-F-D"
                 ]
               }
             }
@@ -1275,62 +1387,6 @@
           "guardMatchGroup": "rnd_guard_B_C"
         },
         {
-          "name": "Portal-C-D",
-          "from": "Neutral-C",
-          "to": "Neutral-D",
-          "connectionType": "Portal",
-          "guardEscape": false,
-          "guardValue": 25000,
-          "guardWeeklyIncrement": 0.075,
-          "portalPlacementRulesFrom": [
-            {
-              "type": "Crossroads",
-              "args": [],
-              "targetMin": 0.1,
-              "targetMax": 0.25,
-              "weight": 2
-            }
-          ],
-          "portalPlacementRulesTo": [
-            {
-              "type": "Crossroads",
-              "args": [],
-              "targetMin": 0.1,
-              "targetMax": 0.25,
-              "weight": 2
-            }
-          ],
-          "road": true
-        },
-        {
-          "name": "Portal-D-C",
-          "from": "Neutral-D",
-          "to": "Neutral-C",
-          "connectionType": "Portal",
-          "guardEscape": false,
-          "guardValue": 25000,
-          "guardWeeklyIncrement": 0.075,
-          "portalPlacementRulesFrom": [
-            {
-              "type": "Crossroads",
-              "args": [],
-              "targetMin": 0.1,
-              "targetMax": 0.25,
-              "weight": 2
-            }
-          ],
-          "portalPlacementRulesTo": [
-            {
-              "type": "Crossroads",
-              "args": [],
-              "targetMin": 0.1,
-              "targetMax": 0.25,
-              "weight": 2
-            }
-          ],
-          "road": true
-        },
-        {
           "name": "Portal-E-B",
           "from": "Neutral-E",
           "to": "Spawn-B",
@@ -1359,36 +1415,8 @@
           "road": true
         },
         {
-          "name": "Portal-B-E",
-          "from": "Spawn-B",
-          "to": "Neutral-E",
-          "connectionType": "Portal",
-          "guardEscape": false,
-          "guardValue": 25000,
-          "guardWeeklyIncrement": 0.075,
-          "portalPlacementRulesFrom": [
-            {
-              "type": "Crossroads",
-              "args": [],
-              "targetMin": 0.1,
-              "targetMax": 0.25,
-              "weight": 2
-            }
-          ],
-          "portalPlacementRulesTo": [
-            {
-              "type": "Crossroads",
-              "args": [],
-              "targetMin": 0.1,
-              "targetMax": 0.25,
-              "weight": 2
-            }
-          ],
-          "road": true
-        },
-        {
-          "name": "Portal-F-A",
-          "from": "Neutral-F",
+          "name": "Portal-C-A",
+          "from": "Neutral-C",
           "to": "Spawn-A",
           "connectionType": "Portal",
           "guardEscape": false,
@@ -1415,9 +1443,9 @@
           "road": true
         },
         {
-          "name": "Portal-A-F",
-          "from": "Spawn-A",
-          "to": "Neutral-F",
+          "name": "Portal-F-D",
+          "from": "Neutral-F",
+          "to": "Neutral-D",
           "connectionType": "Portal",
           "guardEscape": false,
           "guardValue": 25000,

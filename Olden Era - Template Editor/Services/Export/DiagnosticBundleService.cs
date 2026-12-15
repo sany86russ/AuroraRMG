@@ -19,7 +19,7 @@ public sealed record DiagnosticBundleRequest
     public GameInstallation? Installation { get; init; }
     public int? TemplateSeed { get; init; }
     public int? GameSeed { get; init; }
-    public string AlgorithmVersion { get; init; } = "aurora-generator-2";
+    public string? AlgorithmVersion { get; init; }
     /// <summary>Only files explicitly selected by the user. There is no automatic log or dump discovery.</summary>
     public IReadOnlyList<string> SelectedLogPaths { get; init; } = Array.Empty<string>();
     public IReadOnlyList<TemplateValidationIssue> ValidationIssues { get; init; } = Array.Empty<TemplateValidationIssue>();
@@ -101,19 +101,21 @@ public static class DiagnosticBundleService
             }
         }
         var source = request.Installation;
+        var generation = actualSettings?.ProfileOptions ?? request.Settings?.ProfileOptions;
         var manifest = new
         {
             FormatVersion = 3,
             AuroraVersion = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "unknown",
-            request.AlgorithmVersion,
+            AlgorithmVersion = actualSettings?.ProfileOptions.AlgorithmVersion ?? request.AlgorithmVersion ?? generation?.AlgorithmVersion,
             ProfileId = source?.Profile.Id ?? GameCompatibilityProfile.Legacy.Id,
-            GenerationProfileId = actualSettings?.ProfileOptions.ProfileId ?? request.Settings?.ProfileOptions.ProfileId,
+            GenerationProfileId = generation?.ProfileId,
             GameDataProfileId = source?.Profile.Id ?? GameCompatibilityProfile.Legacy.Id,
             GameVersionMarker = source?.VersionMarker,
             SteamBuildId = source?.SteamBuildId,
             CoreSha256 = source?.SourceFingerprint,
             SchemaSha256 = source?.SchemaFingerprint,
-            request.TemplateSeed, request.GameSeed,
+            TemplateSeed = request.TemplateSeed ?? actualSettings?.Seed ?? generation?.TemplateSeed ?? request.Settings?.Seed,
+            GameSeed = request.GameSeed ?? generation?.GameSeed,
             RedactionCount = redactions,
             ExplicitlySelectedLogs = logs,
             OmittedPayloads = omissions,

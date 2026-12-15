@@ -41,6 +41,26 @@ public class ContentSummaryTests
     }
 
     [Fact]
+    public void SeparatesNeutralTownsFromZoneCountAndPassagesFromPlacementHints()
+    {
+        var city = Castle("N");
+        city.MainObjects!.Add(new() { Type = "City" });
+        var start = Spawn("A", "Player1");
+        var other = Spawn("B", "Player2");
+        var map = Template([start, other, city, null!],
+            [Conn("A", "N"), new() { From = "A", To = "B", ConnectionType = "Proximity" },
+             new() { From = "A", To = "B", ConnectionType = "GladiatorArena" }, null!,
+             new() { From = "N", To = "B", ConnectionType = "Portal" }]);
+        var report = TemplateContentSummary.Analyze(map);
+        Assert.Equal(3, report.ZoneCount);
+        Assert.Equal(1, report.CastleZones);
+        Assert.Equal(2, report.NeutralTowns);
+        Assert.Equal(2, report.ConnectionCount);
+        Assert.Equal(1, report.PortalCount);
+        Assert.All(TemplateBalanceReport.Analyze(map).Players, p => Assert.Equal(2, p.NearestOpponentHops));
+    }
+
+    [Fact]
     public void Analyze_SumsTreasureAndResources()
     {
         var p1 = Spawn("P1", "Player1", treasure: 100, resources: 10);

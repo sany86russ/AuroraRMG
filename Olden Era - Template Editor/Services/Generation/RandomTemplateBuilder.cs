@@ -47,6 +47,8 @@ namespace Olden_Era___Template_Editor.Services.Generation
             if (tournament) playerCount = 2; // Legacy tournament = two isolated 1v1 clusters.
 
             int mapSize = PickMapSize(opts.Scale, opts.Length, playerCount, rng, opts.ProfileOptions.UsesVersionedRules);
+            if (opts.ProfileOptions.UsesRoutePlanning && !tournament && opts.GameType == QuickGameType.Lanes)
+                mapSize = Math.Max(mapSize, MinSizeForZones(playerCount * 3 + 1));
             // Lanes and Solo ARE topology choices, so they bypass the random topology pool (no rng draw for
             // them). Every other type keeps its exact historical draw → existing seeds stay byte-identical.
             MapTopology topology = opts.GameType switch
@@ -59,7 +61,7 @@ namespace Olden_Era___Template_Editor.Services.Generation
             var settings = new GeneratorSettings
             {
                 ProfileOptions = opts.ProfileOptions.Clone(),
-                TemplateName = ResolveName(opts),
+                TemplateName = ResolveName(opts, tournament),
                 GameMode = "Classic",
                 SingleHeroMode = false,
                 PlayerCount = playerCount,
@@ -102,6 +104,13 @@ namespace Olden_Era___Template_Editor.Services.Generation
             }
             if (opts.ProfileOptions.UsesVersionedRules) settings.HeroSettings.HeroCountMax = Math.Min(10, settings.HeroSettings.HeroCountMax);
             settings.ProfileOptions.TemplateSeed = opts.Seed;
+            if (settings.ProfileOptions.UsesRoutePlanning)
+            {
+                var prepared = GenerationProfileApplier.Prepare(settings, out var plan);
+                int zones = RoutePlan.TeamZoneCount(prepared, plan,
+                    playerCount + prepared.ZoneCfg.NeutralZoneCount + RoutePlan.HubCount(prepared));
+                settings.MapSize = Math.Max(mapSize, MinSizeForZones(zones));
+            }
             return settings;
         }
 
@@ -323,8 +332,33 @@ namespace Olden_Era___Template_Editor.Services.Generation
 
             target += rng.Next(-1, 2); // ±1 jitter
             int neutrals = Math.Clamp(target, Math.Min(floor, maxNeutrals), maxNeutrals);
-
-            DistributeNeutrals(cfg.Advanced, neutrals, dense, opts.Length, rng);
+            // Give every player two corridor zones before the shared arena. Jitter would give a
+            // single player a shorter or longer route on a map selected specifically for even lanes.
+            bool lanes = opts.ProfileOptions.UsesRoutePlanning && opts.GameType == QuickGameType.Lanes && victory != "win_condition_6";
+            if (lanes) neutrals = playerCount * 2 + 1;
+            if (lanes && opts.ProfileOptions.Symmetry == MapSymmetry.EqualStarts)
+            {
+                // Rounding a global castle fraction gives some corridors two towns and others
+                // none. Repeat a low approach and a medium castle at the same depth in each lane.
+                cfg.Advanced.NeutralLowNoCastleCount = playerCount;
+                cfg.Advanced.NeutralMediumCastleCount = playerCount;
+                cfg.NeutralZoneCastles = opts.Length == QuickGameLength.Long ? cfg.NeutralZoneCastles : 1;
+                if (victory == "win_condition_5" || opts.Length == QuickGameLength.Long)
+                    cfg.Advanced.NeutralHighCastleCount = 1;
+                else cfg.Advanced.NeutralHighNoCastleCount = 1;
+            }
+            else if (victory == "win_condition_6" && opts.ProfileOptions.UsesRoutePlanning)
+            {
+                // Generate a single side, then give both isolated players the same tier and town counts.
+                int perSide = Math.Max(1, neutrals / 2);
+                DistributeNeutrals(cfg.Advanced, perSide, dense, opts.Length, true);
+                var half = cfg.Advanced;
+                half.NeutralLowNoCastleCount *= 2; half.NeutralLowCastleCount *= 2;
+                half.NeutralMediumNoCastleCount *= 2; half.NeutralMediumCastleCount *= 2;
+                half.NeutralHighNoCastleCount *= 2; half.NeutralHighCastleCount *= 2;
+                neutrals = perSide * 2;
+            }
+            else DistributeNeutrals(cfg.Advanced, neutrals, dense, opts.Length, opts.ProfileOptions.UsesRoutePlanning);
 
             // City Hold needs the hold city to be an actual castle zone — guarantee one.
             if (victory == "win_condition_5" && neutrals > 0)
@@ -344,7 +378,7 @@ namespace Olden_Era___Template_Editor.Services.Generation
         }
 
         /// <summary>Splits <paramref name="total"/> neutral zones across the six low/medium/high × castle tiers.</summary>
-        private static void DistributeNeutrals(AdvancedSettings adv, int total, bool dense, QuickGameLength length, Random rng)
+        private static void DistributeNeutrals(AdvancedSettings adv, int total, bool dense, QuickGameLength length, bool planned)
         {
             adv.NeutralLowNoCastleCount = adv.NeutralLowCastleCount = 0;
             adv.NeutralMediumNoCastleCount = adv.NeutralMediumCastleCount = 0;
@@ -363,10 +397,20 @@ namespace Olden_Era___Template_Editor.Services.Generation
             int CastleSplit(int n) => Math.Clamp((int)Math.Round(n * castleFraction), 0, n);
 
             int lowC = CastleSplit(lowN), medC = CastleSplit(medN), highC = CastleSplit(highN);
+            if (planned)
+            {
+                // Allocate an exact rounded total. Independent per-tier rounding can turn a
+                // three-zone map into a map with no castles or overfill a four-zone map.
+                int[] counts = [lowN, medN, highN];
+                int[] castles = counts.Select(n => (int)Math.Floor(n * castleFraction)).ToArray();
+                int remainder = CastleSplit(total) - castles.Sum();
+                foreach (int i in new[] { 1, 2, 0 }.OrderByDescending(i => counts[i] * castleFraction - castles[i]).Take(remainder).ToArray())
+                    castles[i]++;
+                (lowC, medC, highC) = (castles[0], castles[1], castles[2]);
+            }
             adv.NeutralLowNoCastleCount = lowN - lowC; adv.NeutralLowCastleCount = lowC;
             adv.NeutralMediumNoCastleCount = medN - medC; adv.NeutralMediumCastleCount = medC;
             adv.NeutralHighNoCastleCount = highN - highC; adv.NeutralHighCastleCount = highC;
-            _ = rng; // reserved for future jittered splits; keeps the signature seed-aware
         }
 
         // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -410,12 +454,15 @@ namespace Olden_Era___Template_Editor.Services.Generation
         private static int LengthBase(QuickGameLength length, int shortV, int medV, int longV) =>
             length switch { QuickGameLength.Short => shortV, QuickGameLength.Long => longV, _ => medV };
 
-        private static string ResolveName(QuickGenerateOptions opts)
+        private static string ResolveName(QuickGenerateOptions opts, bool tournament)
         {
             if (!string.IsNullOrWhiteSpace(opts.TemplateName))
                 return opts.TemplateName!.Trim();
             string type = opts.GameType switch
             {
+                _ when tournament && opts.ProfileOptions.UsesRoutePlanning => "Tournament",
+                QuickGameType.Lanes when opts.ProfileOptions.UsesRoutePlanning => "Lanes",
+                QuickGameType.Solo when opts.ProfileOptions.UsesRoutePlanning => "Solo",
                 QuickGameType.Duel => "Duel",
                 QuickGameType.Pve => "PvE",
                 QuickGameType.Team => "Team",

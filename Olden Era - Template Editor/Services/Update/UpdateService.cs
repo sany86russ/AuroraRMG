@@ -333,6 +333,9 @@ try {
             return true;
         }
 
+        // The badge and update dialogs should match the three-part release tag, including .0.
+        internal static string FormatVersion(Version version) => $"v{Normalize(version)}";
+
         private static Version Normalize(Version v)
             => new(Math.Max(0, v.Major), Math.Max(0, v.Minor), Math.Max(0, v.Build));
 

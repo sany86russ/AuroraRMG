@@ -1,14 +1,14 @@
 {
   "name": "1v1 Blitz (single hero)",
   "gameMode": "SingleHero",
-  "description": "Игроки: 2; альянсы: FFA. Размер: 80 × 80. Победа: Стандартные условия. Герои: 1–1. Богатство: Обычная; опасность карты: Обычная; темп: Прежний профиль. Seed: 000006C1; профиль: olden-era-0.82.10; алгоритм: aurora-generator-2.",
+  "description": "Игроки: 2; альянсы: FFA. Размер: 80 × 80. Победа: Стандартные условия. Герои: 1–1. Богатство: Обычная; опасность карты: Обычная; темп: Прежний темп. Seed: 000006C1; профиль: olden-era-0.82.10; алгоритм: aurora-generator-3.",
   "displayWinCondition": "win_condition_1",
   "descBlocks": {
     "blocks": [
       {
         "type": "text",
         "p": [
-          "Игроки: 2; альянсы: FFA. Размер: 80 × 80. Победа: Стандартные условия. Герои: 1–1. Богатство: Обычная; опасность карты: Обычная; темп: Прежний профиль. Seed: 000006C1; профиль: olden-era-0.82.10; алгоритм: aurora-generator-2."
+          "Игроки: 2; альянсы: FFA. Размер: 80 × 80. Победа: Стандартные условия. Герои: 1–1. Богатство: Обычная; опасность карты: Обычная; темп: Прежний темп. Seed: 000006C1; профиль: olden-era-0.82.10; алгоритм: aurora-generator-3."
         ]
       },
       {
@@ -154,8 +154,8 @@
           "guardedContentValuePerArea": 1519,
           "unguardedContentValue": 28867,
           "unguardedContentValuePerArea": 303,
-          "resourcesValue": 23094,
-          "resourcesValuePerArea": 227,
+          "resourcesValue": 46188,
+          "resourcesValuePerArea": 455,
           "mainObjects": [
             {
               "type": "Spawn",
@@ -208,20 +208,7 @@
               }
             },
             {
-              "from": {
-                "type": "MainObject",
-                "args": [
-                  "0"
-                ]
-              },
-              "to": {
-                "type": "Connection",
-                "args": [
-                  "Ring-C-B"
-                ]
-              }
-            },
-            {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -232,6 +219,21 @@
                 "type": "Connection",
                 "args": [
                   "Ring-B-A"
+                ]
+              }
+            },
+            {
+              "type": "Dirt",
+              "from": {
+                "type": "MainObject",
+                "args": [
+                  "0"
+                ]
+              },
+              "to": {
+                "type": "Connection",
+                "args": [
+                  "Ring-C-B"
                 ]
               }
             }
@@ -305,8 +307,8 @@
           "guardedContentValuePerArea": 1519,
           "unguardedContentValue": 28867,
           "unguardedContentValuePerArea": 303,
-          "resourcesValue": 23094,
-          "resourcesValuePerArea": 227,
+          "resourcesValue": 46188,
+          "resourcesValuePerArea": 455,
           "mainObjects": [
             {
               "type": "Spawn",
@@ -359,6 +361,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -373,6 +376,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -456,8 +460,8 @@
           "guardedContentValuePerArea": 1519,
           "unguardedContentValue": 21939,
           "unguardedContentValuePerArea": 227,
-          "resourcesValue": 15877,
-          "resourcesValuePerArea": 159,
+          "resourcesValue": 31754,
+          "resourcesValuePerArea": 319,
           "mainObjects": [],
           "zoneBiome": {
             "type": "MatchZone",
@@ -474,6 +478,7 @@
           "crossroadsPosition": 0,
           "roads": [
             {
+              "type": "Dirt",
               "from": {
                 "type": "Connection",
                 "args": [

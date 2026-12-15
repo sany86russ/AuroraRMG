@@ -1,6 +1,7 @@
 using Microsoft.Win32;
 using Olden_Era___Template_Editor.Models;
 using Olden_Era___Template_Editor.Services;
+using Olden_Era___Template_Editor.Services.Update;
 using OldenEraTemplateEditor.Models;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -72,6 +73,7 @@ namespace Olden_Era___Template_Editor
             (MapTopology.HubAndSpoke, "S.Topo.Hub",      "S.TopoDesc.Hub"),
             (MapTopology.Chain,       "S.Topo.Chain",    "S.TopoDesc.Chain"),
             (MapTopology.Lanes,       "S.Topo.Lanes",    "S.TopoDesc.Lanes"),
+            (MapTopology.SharedWeb,   "S.Topo.SharedWeb", "S.TopoDesc.SharedWeb"),
         ];
 
         private static readonly (TerrainTheme Theme, string Label)[] TerrainOptions =
@@ -179,12 +181,13 @@ namespace Olden_Era___Template_Editor
             // Clamp startup size to the available work area so the window never
             // overflows the screen at high-DPI scaling (e.g. 125 %, 150 %, 200 %).
             var area = SystemParameters.WorkArea;
-            if (Height > area.Height) { Height = area.Height; MinHeight = area.Height; }
-            if (Width  > area.Width)  { Width  = area.Width;  MinWidth  = area.Width;  }
+            MinHeight = Math.Min(MinHeight, area.Height);
+            MinWidth = Math.Min(MinWidth, area.Width);
+            Height = Math.Min(Height, area.Height);
+            Width = Math.Min(Width, area.Width);
 
             // Stamp version from assembly metadata into all visible locations.
-            var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-            string versionLabel = version != null ? FormatVersion(version) : "v?";
+            string versionLabel = UpdateService.FormatVersion(UpdateService.CurrentVersion);
             _baseTitle = $"AuroraRMG {versionLabel}";           // taskbar / window title
             TxtVersionBadge.Text = versionLabel;                 // badge next to the wordmark
             TxtAppTitle.Text = $"AuroraRMG {versionLabel}";
@@ -277,7 +280,7 @@ namespace Olden_Era___Template_Editor
 
         private void OnGlobalPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
         {
-            if (e.Key != System.Windows.Input.Key.Tab) return;
+            if (IsSimpleMode || e.Key != System.Windows.Input.Key.Tab) return;
             var mods = System.Windows.Input.Keyboard.Modifiers;
             if ((mods & System.Windows.Input.ModifierKeys.Control) != System.Windows.Input.ModifierKeys.Control) return;
             int n = MainTabs.Items.Count;
@@ -521,11 +524,6 @@ namespace Olden_Era___Template_Editor
         }
 
 
-        // Formats a Version as "vMajor.Minor" or "vMajor.Minor.Build" when build > 0.
-        private static string FormatVersion(Version v)
-            => v.Build > 0 ? $"v{v.Major}.{v.Minor}.{v.Build}" : $"v{v.Major}.{v.Minor}";
-
-
         private void MarkDirty()
         {
             if (!IsInitialized || _refreshingLists || _applyingSettings) return;
@@ -554,7 +552,7 @@ namespace Olden_Era___Template_Editor
             if (TxtOutdatedWarning == null) return;
             bool hasAdvancedResult = _generatedForAdvancedSettings && !_advancedDocument.TemplateOutdated;
             bool hasSimpleResult = _lastQuickSettings is not null && !_simpleDocument.TemplateOutdated;
-            TxtOutdatedWarning.Visibility = _generatedTemplate is not null && !hasAdvancedResult ? Visibility.Visible : Visibility.Hidden;
+            TxtOutdatedWarning.Visibility = _generatedTemplate is not null && !hasAdvancedResult ? Visibility.Visible : Visibility.Collapsed;
             TxtOutdatedWarning.SetResourceReference(TextBlock.TextProperty,
                 _advancedDocument.TemplateOutdated ? "S.M.113" : "S.Settings.PreviewFromSimple");
             if (BtnSaveGenerated != null)
@@ -563,7 +561,10 @@ namespace Olden_Era___Template_Editor
             if (BtnSimpleSaveToGame != null) BtnSimpleSaveToGame.IsEnabled = hasSimpleResult;
             if (BtnSimpleOpenAdvanced != null) BtnSimpleOpenAdvanced.IsEnabled = hasSimpleResult;
             if (_simpleDocument.TemplateOutdated && _lastQuickSettings is not null && TxtSimpleSummary != null)
+            {
                 TxtSimpleSummary.Text = L.Get("S.M.113");
+                QuickMetrics.Visibility = Visibility.Collapsed;
+            }
         }
 
         private void UpdateTitle()
@@ -764,7 +765,7 @@ namespace Olden_Era___Template_Editor
             int players = (int)SldPlayers.Value;
             int neutral = TotalNeutralZonesFromUi();
 
-            if (heroMin > heroMax)
+            if (ChkSingleHeroMode.IsChecked != true && heroMin > heroMax)
             {
                 SetValidationError(L.Get("S.CB.V.HeroMinMax"));
                 BtnPreview.IsEnabled = false;
@@ -792,12 +793,23 @@ namespace Olden_Era___Template_Editor
             if (TxtTemplateName.Text.Trim().Equals(L.Get("S.M.014"), StringComparison.OrdinalIgnoreCase))
                 warnings.Add(new ValidationMessage(L.Get("S.CB.V.DefaultName"), warnBrush));
 
-            // The engine's limit is heroCountMin + increment × towns, so the template stores
-            // (starting limit − increment). When the increment exceeds the starting limit that value
-            // would go negative; it is clamped at 0, which quietly raises the real starting limit.
+            // Use the generator's owned-town arithmetic before starting generation.
             int heroIncrement = (int)SldHeroIncrement.Value;
-            if (ChkSingleHeroMode.IsChecked != true && heroIncrement > heroMin)
-                warnings.Add(new ValidationMessage(L.Get("S.CB.V.HeroIncrementHigh", heroMin, heroIncrement), warnBrush));
+            if (ChkSingleHeroMode.IsChecked != true)
+            {
+                int towns = TemplateGenerator.StartingTownCount(ChkPlayerStartsWithCastles.IsChecked == true, (int)SldPlayerCastles.Value);
+                long grant = TemplateGenerator.StartingTownGrant(towns, heroIncrement);
+                if (_advancedProfileOptions.UsesVersionedRules && grant > heroMin)
+                {
+                    SetValidationError(L.Get("S.Repair.HeroCapacity", towns, heroIncrement, grant, heroMin));
+                    BtnPreview.IsEnabled = false;
+                    return false;
+                }
+                if (heroIncrement > heroMin)
+                    warnings.Add(new ValidationMessage(L.Get("S.CB.V.HeroIncrementHigh", heroMin, heroIncrement), warnBrush));
+                if (heroMax > 10)
+                    warnings.Add(new ValidationMessage(L.Get("S.Repair.ExtendedHeroes", heroMax), warnBrush));
+            }
 
             // Experimental single-player: no official RMG template ships with one spawn, so warn that the
             // resulting map must be tested in-game (it may or may not launch as a no-AI solo scenario).
@@ -808,7 +820,42 @@ namespace Olden_Era___Template_Editor
             int totalZones = players + neutral;
             var selectedTopology = CmbTopology.SelectedIndex >= 0 ? TopologyOptions[CmbTopology.SelectedIndex].Topology : MapTopology.Default;
             // Hub layout has an extra central zone that also occupies map area.
-            int totalZonesIncludingHub = selectedTopology == MapTopology.HubAndSpoke ? totalZones + 1 : totalZones;
+            bool tournament = CmbVictory.SelectedIndex == Array.IndexOf(KnownValues.VictoryConditionIds, "win_condition_6");
+            int totalZonesIncludingHub = totalZones + (selectedTopology == MapTopology.HubAndSpoke ? (tournament ? 2 : 1) : 0);
+            if (_advancedProfileOptions.UsesRoutePlanning)
+            {
+                var inputs = new GeneratorSettings
+                {
+                    PlayerCount = players, Topology = selectedTopology, ProfileOptions = _advancedProfileOptions,
+                    NoDirectPlayerConnections = ChkNoDirectPlayerConn.IsChecked == true,
+                    MinNeutralZonesBetweenPlayers = _advancedZoneSettings ? (int)SldMinNeutralBetweenPlayers.Value : 0,
+                    ZoneCfg = new() { NeutralZoneCount = neutral },
+                    TournamentRules = new() { Enabled = tournament },
+                    GameEndConditions = new() { CityHold = ChkCityHold.IsChecked == true }
+                };
+                try
+                {
+                    var plan = Services.Generation.AlliancePlan.Resolve(players, _advancedProfileOptions.Alliances, _advancedProfileOptions.TemplateSeed);
+                    Services.Generation.RoutePlan.Prepare(inputs, plan, tournament);
+                    int effective = Services.Generation.RoutePlan.TeamZoneCount(inputs, plan,
+                        players + inputs.ZoneCfg.NeutralZoneCount + Services.Generation.RoutePlan.HubCount(inputs));
+                    if (effective > AdvancedModeMaxZones)
+                    {
+                        SetValidationError(L.Get("S.CB.V.MaxZones", AdvancedModeMaxZones));
+                        BtnPreview.IsEnabled = false;
+                        return false;
+                    }
+                    if (effective > totalZonesIncludingHub)
+                        warnings.Add(new ValidationMessage(L.Get("S.Plan.ExtraZones", effective), warnBrush));
+                    totalZonesIncludingHub = effective;
+                }
+                catch (ArgumentException ex)
+                {
+                    SetValidationError(ex.Message);
+                    BtnPreview.IsEnabled = false;
+                    return false;
+                }
+            }
             if (totalZonesIncludingHub > 0 && (selectedMapSize * selectedMapSize) / totalZonesIncludingHub < 1024)
                 warnings.Add(new ValidationMessage(L.Get("S.CB.V.ZoneTooSmall"), warnBrush));
 
@@ -824,7 +871,7 @@ namespace Olden_Era___Template_Editor
             }
 
             int minNeutralBetweenPlayers = (int)SldMinNeutralBetweenPlayers.Value;
-            if (minNeutralBetweenPlayers > 0)
+            if (minNeutralBetweenPlayers > 0 && !_advancedProfileOptions.UsesRoutePlanning)
             {
                 var separationSettings = new GeneratorSettings
                 {
@@ -839,7 +886,7 @@ namespace Olden_Era___Template_Editor
             }
 
             bool cityHoldActive = ChkCityHold.IsChecked == true;
-            if (cityHoldActive)
+            if (cityHoldActive && !_advancedProfileOptions.UsesRoutePlanning)
             {
                 if (selectedTopology != MapTopology.HubAndSpoke && neutral == 0)
                 {
@@ -849,7 +896,7 @@ namespace Olden_Era___Template_Editor
                 }
             }
 
-            if (ChkNoDirectPlayerConn.IsChecked == true && neutral == 0)
+            if (!_advancedProfileOptions.UsesRoutePlanning && ChkNoDirectPlayerConn.IsChecked == true && neutral == 0 && selectedTopology != MapTopology.HubAndSpoke)
             {
                 SetValidationError(L.Get("S.CB.V.NeutralOnlyNeed"));
                 BtnPreview.IsEnabled = false;
@@ -957,11 +1004,9 @@ namespace Olden_Era___Template_Editor
             if (idx >= 0 && idx < TopologyOptions.Length)
                 TxtTopologyDesc.Text = L.Get(TopologyOptions[idx].Description);
 
-            // Isolate option is only meaningful for Random and Chain topologies.
             var topo = idx >= 0 && idx < TopologyOptions.Length ? TopologyOptions[idx].Topology : MapTopology.Default;
-            bool isolateApplicable = topo is MapTopology.Random;
-            ChkNoDirectPlayerConn.Visibility = isolateApplicable ? Visibility.Visible : Visibility.Collapsed;
-            if (!isolateApplicable) ChkNoDirectPlayerConn.IsChecked = false;
+            if (!_advancedProfileOptions.UsesRoutePlanning && topo != MapTopology.Random && !_refreshingLists && !_applyingSettings)
+                ChkNoDirectPlayerConn.IsChecked = false;
             UpdateIsolateDescVisibility();
             UpdateAdvancedZoneSettingsVisibility();
             PnlHubZoneSize.Visibility = topo == MapTopology.HubAndSpoke ? Visibility.Visible : Visibility.Collapsed;
@@ -1623,6 +1668,13 @@ namespace Olden_Era___Template_Editor
         private void UpdateIsolateDescVisibility()
         {
             if (TxtIsolateDesc == null || ChkNoDirectPlayerConn == null) return;
+            bool planned = _advancedProfileOptions.UsesRoutePlanning;
+            int index = CmbTopology.SelectedIndex;
+            bool random = index >= 0 && index < TopologyOptions.Length && TopologyOptions[index].Topology == MapTopology.Random;
+            ChkNoDirectPlayerConn.Visibility = planned || random || ChkNoDirectPlayerConn.IsChecked == true
+                ? Visibility.Visible : Visibility.Collapsed;
+            ChkNoDirectPlayerConn.SetResourceReference(ContentControl.ContentProperty, planned ? "S.Seeds.NoDirect" : "S.M.046");
+            TxtIsolateDesc.SetResourceReference(TextBlock.TextProperty, planned ? "S.Seeds.Separation" : "S.M.047");
             TxtIsolateDesc.Visibility = ChkNoDirectPlayerConn.IsChecked == true && ChkNoDirectPlayerConn.Visibility == Visibility.Visible
                 ? Visibility.Visible
                 : Visibility.Collapsed;
@@ -2167,6 +2219,7 @@ namespace Olden_Era___Template_Editor
             ChkSpawnFootholds.IsChecked       = s.SpawnRemoteFootholds;
             ChkGenerateRoads.IsChecked        = s.GenerateRoads;
             ChkNoDirectPlayerConn.IsChecked   = s.NoDirectPlayerConn;
+            UpdateIsolateDescVisibility();
             SldResourceDensity.Value          = s.EffectiveResourceDensityPercent;
             SldStructureDensity.Value         = s.EffectiveStructureDensityPercent;
             SldNeutralStackStrength.Value     = s.NeutralStackStrengthPercent;
@@ -2357,7 +2410,7 @@ namespace Olden_Era___Template_Editor
                 return;
             }
 
-            ReplaceSettings(new SettingsFile(), path: null, dirty: false);
+            ReplaceSettings(new SettingsFile { ProfileOptions = GenerationProfileOptions.CurrentDefaults() }, path: null, dirty: false);
         }
 
         /// <summary>Resets the Simple-mode options to defaults (+ a fresh seed) and clears the last result,
@@ -2411,7 +2464,7 @@ namespace Olden_Era___Template_Editor
 
         private static PreparedAdvancedSettings ReadAdvancedSettings(string path)
         {
-            var settings = JsonSerializer.Deserialize<SettingsFile>(File.ReadAllText(path), JsonOptions)
+            var settings = SettingsSnapshotMapper.ReadFile(File.ReadAllText(path), JsonOptions)
                 ?? throw new InvalidDataException(L.Get("S.D.FileEmpty"));
             return PrepareAdvancedSettings(settings);
         }
@@ -2534,6 +2587,8 @@ namespace Olden_Era___Template_Editor
 
         private void UpdateSimpleSummary()
         {
+            QuickMetrics.Visibility = Visibility.Collapsed;
+            QuickReport.ScrollToTop();
             TxtSimpleSummary.Text = _lastQuickSettings is { } settings && _lastQuickOptions is { } options
                 ? (_simpleDocument.TemplateOutdated ? L.Get("S.M.113") : BuildSimpleSummary(settings, options))
                 : L.Get("S.Simple.NoPreview");
@@ -2615,6 +2670,7 @@ namespace Olden_Era___Template_Editor
             foreach (var bonus in _bonuses) bonus.RefreshLanguage();
             foreach (var entry in _bannedItems.Concat(_bannedMagics)) entry.RefreshLanguage();
             UpdateLanguageButtons();
+            RefreshSimpleProfile();
             UpdateSimplePreviewToggle();   // Simple-mode preview toggle caption (code-set, re-localize here)
             UpdateSimpleSummary();
             UpdateBalanceReport();
@@ -2634,7 +2690,7 @@ namespace Olden_Era___Template_Editor
                 {
                     int sel = cb.SelectedIndex;
                     cb.ItemsSource = items;
-                    cb.SelectedIndex = sel >= 0 && sel < items.Count ? sel : (items.Count > 0 ? 0 : -1);
+                    cb.SelectedIndex = sel >= 0 && sel < items.Count ? sel : (_patchHooksReady || items.Count == 0 ? -1 : 0);
                 }
 
                 Rebind(CmbVictory, [.. KnownValues.VictoryConditionLabels.Select((_, i) => L.Get($"S.Victory.{i}"))]);
@@ -2721,6 +2777,9 @@ namespace Olden_Era___Template_Editor
             { if (cb.Items.Count > 0) cb.SelectedIndex = idx < 0 ? -1 : Math.Clamp(idx, 0, cb.Items.Count - 1); }
 
             SetCombo(CmbSimpleType, st.Type);
+            // Changing the type can synchronously cache the previous document's victory.
+            _victoryBeforeSolo = null;
+            SetCombo(CmbSimpleVictory, st.Victory);
             UpdateSimplePlayerLimits();
             SldSimplePlayers.Value = Math.Clamp(st.Players, (int)SldSimplePlayers.Minimum, (int)SldSimplePlayers.Maximum);
             SetCombo(CmbSimpleScale, st.Scale);
@@ -2728,7 +2787,7 @@ namespace Olden_Era___Template_Editor
             SetCombo(CmbSimpleChaos, st.Chaos);
             SetCombo(CmbSimpleGuards, st.Guards);
             SetCombo(CmbSimpleCastleFaction, st.CastleFaction);
-            SetCombo(CmbSimpleVictory, st.Victory);
+            RefreshSimpleProfile();
             ChkSimpleWater.IsChecked = st.Water;
             ChkSimplePortals.IsChecked = st.Portals;
             ChkSimpleStrong.IsChecked = st.StrongNeutrals;
@@ -2743,7 +2802,7 @@ namespace Olden_Era___Template_Editor
                 GuardsId = current.GuardsId, CastleFactionId = current.CastleFactionId, VictoryId = current.VictoryId,
                 Players = (int)SldSimplePlayers.Value, Type = CmbSimpleType.SelectedIndex, Scale = CmbSimpleScale.SelectedIndex,
                 Length = CmbSimpleLength.SelectedIndex, Chaos = CmbSimpleChaos.SelectedIndex, Guards = CmbSimpleGuards.SelectedIndex,
-                CastleFaction = CmbSimpleCastleFaction.SelectedIndex, Victory = CmbSimpleVictory.SelectedIndex,
+                CastleFaction = CmbSimpleCastleFaction.SelectedIndex, Victory = _victoryBeforeSolo ?? CmbSimpleVictory.SelectedIndex,
                 Water = ChkSimpleWater.IsChecked == true, Portals = ChkSimplePortals.IsChecked == true,
                 StrongNeutrals = ChkSimpleStrong.IsChecked == true, ProfileOptions = _simpleProfileOptions.Clone()
             };
@@ -2827,7 +2886,6 @@ namespace Olden_Era___Template_Editor
         {
             if (!ValidateSimpleSelections()) return;
             var opts = BuildQuickOptions();
-            TxtSimpleSeed.Text = ((uint)opts.Seed).ToString("X8"); // normalise display
             GeneratorSettings settings;
             MapTopology effectiveTopology;
             RmgTemplate template;
@@ -2838,6 +2896,12 @@ namespace Olden_Era___Template_Editor
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException or FormatException or OverflowException or JsonException)
             { MessageBox.Show(L.Get("S.Patch.OperationFailed", ex.Message), Title, MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+            AcceptQuickResult(opts, settings, template, effectiveTopology);
+        }
+
+        private void AcceptQuickResult(QuickGenerateOptions opts, GeneratorSettings settings, RmgTemplate template, MapTopology effectiveTopology)
+        {
+            TxtSimpleSeed.Text = unchecked((uint)opts.Seed).ToString("X8");
             bool changedSeed = _simpleProfileOptions.TemplateSeed != settings.Seed;
             _simpleProfileOptions.TemplateSeed = settings.Seed;
             SetGeneratedResult(template, settings, effectiveTopology, opts);
@@ -2856,12 +2920,22 @@ namespace Olden_Era___Template_Editor
             UpdateSimplePreviewToggle();
         }
 
+        private void Brand_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            double width = e.NewSize.Width;
+            VersionContainer.Visibility = width < 268 ? Visibility.Collapsed : Visibility.Visible;
+            TitleSeparator.Visibility = TxtWindowTitle.Visibility = width < 196 ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private void QuickResults_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateSimplePreviewToggle();
+
         /// <summary>Syncs the Simple-mode preview toggle caption to the current preview visibility (re-localizable).</summary>
         private void UpdateSimplePreviewToggle()
         {
             if (BtnSimpleTogglePreview == null) return;
             bool shown = SimplePreviewBox != null && SimplePreviewBox.Visibility == Visibility.Visible;
             BtnSimpleTogglePreview.Content = L.Get(shown ? "S.Simple.HidePreview" : "S.Simple.ShowPreview");
+            QuickReport.MaxHeight = Math.Clamp(QuickResults.ActualHeight - (shown ? 420 : 290), 60, shown ? 222 : 460);
         }
 
         private static readonly string[] SimpleLenLabelKeys = ["S.Simple.Len.Short", "S.Simple.Len.Medium", "S.Simple.Len.Long"];
@@ -2870,16 +2944,19 @@ namespace Olden_Era___Template_Editor
 
         /// <summary>Formats the balance report for <paramref name="template"/> as a "⚖ score + findings"
         /// block (warnings first, max 3 findings); null when the map has fewer than two players.</summary>
-        private static string? FormatBalanceSummary(RmgTemplate? template)
+        private static string? FormatBalanceSummary(RmgTemplate? template, Services.Analysis.BalanceReport? report = null)
         {
             if (template is null) return null;
-            var report = Services.Analysis.TemplateBalanceReport.Analyze(template);
+            report ??= Services.Analysis.TemplateBalanceReport.Analyze(template);
             if (!report.Applicable) return null;
 
             var sb = new System.Text.StringBuilder();
             sb.Append(L.Get(report.EconomyComparisonAvailable ? "S.Bal.Score" : "S.Patch.BalanceDensity", report.Score));
             if (report.Teams.Any(t => t.Players.Count > 1)) sb.Append("\n" + L.Get("S.Patch.BalanceTeams", report.TeamScore));
+            if (report.Players.All(p => p.NearestOpponentHops > 0))
+                sb.Append("\n" + L.Get("S.Plan.Routes", report.Players.Min(p => p.NearestOpponentHops), report.Players.Max(p => p.NearestOpponentHops)));
             foreach (var f in report.Findings
+                .Where(f => f.Key != "S.Bal.Find.AreaBudgets")
                 .OrderByDescending(f => f.Severity == Services.Analysis.BalanceSeverity.Warning)
                 .Take(3))
                 sb.Append("\n•  ").Append(L.Get(f.Key, f.Args));
@@ -2893,8 +2970,14 @@ namespace Olden_Era___Template_Editor
             if (template is null) return null;
             var c = Services.Analysis.TemplateContentSummary.Analyze(template);
             if (c.ZoneCount == 0) return null;
-            return L.Get("S.Content.Zones", c.ZoneCount, c.PlayerZones, c.NeutralZones, c.CastleZones, c.ConnectionCount)
-                 + "\n" + L.Get("S.Content.Wealth", FormatBig(c.TotalTreasure), FormatBig(c.TotalResources))
+            return L.Get("S.Content.Zones", c.ZoneCount, c.PlayerZones, c.NeutralZones + c.CastleZones, c.NeutralTowns, c.ConnectionCount)
+                 + FormatEconomy(c);
+        }
+
+        private static string FormatEconomy(Services.Analysis.ContentSummary c)
+        {
+            return (c.HasAreaBudgets && c.TotalTreasure == 0 && c.TotalResources == 0 ? ""
+                 : "\n" + L.Get("S.Content.Wealth", FormatBig(c.TotalTreasure), FormatBig(c.TotalResources)))
                  + (c.HasAreaBudgets ? "\n" + L.Get("S.Patch.AreaTotals", c.TotalTreasureAreaCoefficient, c.TotalResourcesAreaCoefficient) : "");
         }
 
@@ -2908,12 +2991,12 @@ namespace Olden_Era___Template_Editor
         }
 
         /// <summary>Combined analysis block (content breakdown + balance report) shared by both modes.</summary>
-        private static string? FormatAnalysis(RmgTemplate? template)
+        private static string? FormatAnalysis(RmgTemplate? template, Services.Analysis.BalanceReport? report = null)
         {
             var parts = new System.Collections.Generic.List<string>();
             string? content = FormatContentSummary(template);
             if (content != null) parts.Add(content);
-            string? balance = FormatBalanceSummary(template);
+            string? balance = FormatBalanceSummary(template, report);
             if (balance != null) parts.Add(balance);
             return parts.Count > 0 ? string.Join("\n\n", parts) : null;
         }
@@ -2927,11 +3010,23 @@ namespace Olden_Era___Template_Editor
             TxtBalanceReport.Visibility = text != null ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        internal static string DescribeLayout(GeneratorSettings settings, MapTopology topology)
+        {
+            if (settings.EffectiveAllianceLayout != AllianceLayout.ExistingTopology)
+                return L.Get($"S.Patch.AllianceLayout.{settings.EffectiveAllianceLayout}");
+            var topo = TopologyOptions.FirstOrDefault(t => t.Topology == topology);
+            return topo.Label != null ? L.Get(topo.Label) : topology.ToString();
+        }
+
         private string BuildSimpleSummary(GeneratorSettings s, QuickGenerateOptions opts)
         {
-            s = Services.Generation.GenerationProfileApplier.Prepare(s);
-            var topo = TopologyOptions.FirstOrDefault(t => t.Topology == s.Topology);
-            string topoLabel = topo.Label != null ? L.Get(topo.Label) : s.Topology.ToString();
+            string topoLabel = DescribeLayout(s, _generatedTopology);
+            var teams = s.ProfileOptions.Alliances;
+            var content = Services.Analysis.TemplateContentSummary.Analyze(_generatedTemplate);
+            TxtQuickZones.Text = content.ZoneCount.ToString();
+            TxtQuickTowns.Text = content.NeutralTowns.ToString();
+            TxtQuickLinks.Text = content.ConnectionCount.ToString();
+            QuickMetrics.Visibility = Visibility.Visible;
             string lengthLabel = L.Get(SimpleLenLabelKeys[EstimateLengthIndex(s.MapSize, opts.Length)]);
 
             // Solo / single-player maps are experimental: no RMG template has ever shipped with one spawn,
@@ -2942,10 +3037,17 @@ namespace Olden_Era___Template_Editor
                            + L.Get("S.Simple.Sum.Length", lengthLabel)
                            + "\n" + L.Get("S.Simple.Sum.Line", s.PlayerCount, s.MapSize, topoLabel);
 
+            if (teams.Enabled)
+            {
+                var plan = Services.Generation.AlliancePlan.Resolve(s.PlayerCount, teams, s.Seed);
+                summary += "\n" + L.Get("S.Plan.Composition", string.Join(" × ", plan.Groups.Select(group => group.Players.Count)));
+            }
+            if (s.MapSize > (opts.Scale switch { QuickMapScale.Small => 96, QuickMapScale.Medium => 160, QuickMapScale.Large => 240, _ => int.MaxValue }))
+                summary += "\n" + L.Get("S.Plan.AutoSize");
             var extras = new System.Collections.Generic.List<string>();
             if (s.WaterLevel != WaterLevel.None) extras.Add(L.Get("S.Simple.Water"));
-            if (s.RandomPortals) extras.Add(L.Get("S.Simple.Portals"));
-            if (s.MonsterAggression == MonsterAggression.Aggressive) extras.Add(L.Get("S.Simple.StrongNeutrals"));
+            if (s.RandomPortals && content.PortalCount == 0) summary += "\n" + L.Get("S.Plan.NoPortals");
+            if (opts.StrongNeutrals || opts.GameType == QuickGameType.Pve) extras.Add(L.Get("S.Simple.StrongNeutrals"));
             if (extras.Count > 0) summary += "\n" + L.Get("S.Simple.SumExtras", string.Join(", ", extras));
 
             // Surface the border-guard strength the player asked for, with the actual rolled % as feedback.
@@ -2961,12 +3063,14 @@ namespace Olden_Era___Template_Editor
                 if (fi > 0) summary += "\n" + L.Get("S.Simple.Sum.CastleFaction", L.Get(SimpleCastleFactionKeys[fi]));
             }
 
-            // Flag maps beyond the official 240×240 cap so the player knows it's an experimental large map.
+            // Flag maps beyond the recognized official sizes.
             if (s.MapSize > KnownValues.MaxOfficialMapSize)
                 summary += "\n" + L.Get("S.Simple.ExpNote");
 
-            string? analysis = FormatAnalysis(_generatedTemplate);
-            if (analysis != null) summary += "\n\n" + analysis;
+            summary += "\n" + L.Get("S.Plan.Content", content.PlayerZones, content.NeutralZones + content.CastleZones, content.PortalCount);
+            summary += FormatEconomy(content);
+            string? balance = FormatBalanceSummary(_generatedTemplate);
+            if (balance != null) summary += "\n" + balance;
             return summary;
         }
 
@@ -3054,6 +3158,7 @@ namespace Olden_Era___Template_Editor
                 SldMaxPortals.Value           = s.MaxPortalConnections;
                 ChkEncounterHoles.IsChecked   = s.EncounterHoles;
                 ChkNoDirectPlayerConn.IsChecked = s.NoDirectPlayerConnections;
+                UpdateIsolateDescVisibility();
                 ChkSingleHeroMode.IsChecked = s.SingleHeroMode;
                 SldHeroMin.Maximum = Math.Max(SldHeroMin.Maximum, s.HeroSettings.HeroCountMin);
                 SldHeroMax.Maximum = Math.Max(SldHeroMax.Maximum, s.HeroSettings.HeroCountMax);
@@ -3130,10 +3235,15 @@ namespace Olden_Era___Template_Editor
                 _simpleDocument.IsDirty = true;
                 UpdateOutdatedWarning();
                 UpdateTitle();
+                string message = L.Get("S.Simple.SavedToGame", path);
                 try { TemplatePreviewPngWriter.Save(GetGeneratedPreview(template), TemplatePreviewPngWriter.GetSidecarPath(path)); }
-                catch { /* preview sidecar is best-effort */ }
-                MessageBox.Show(L.Get("S.Simple.SavedToGame", path), L.Get("S.D.SavedTitle"),
-                    MessageBoxButton.OK, MessageBoxImage.Information);
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or NotSupportedException)
+                {
+                    MessageBox.Show(message + L.Get("S.D.SavedPreviewErr", ex.Message), L.Get("S.D.SavedTitle"),
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                MessageBox.Show(message, L.Get("S.D.SavedTitle"), MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {

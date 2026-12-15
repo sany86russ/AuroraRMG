@@ -11,7 +11,7 @@ namespace Olden_Era___Template_Editor
     public partial class App : Application
     {
         internal static bool IsPatchVerificationCommand(string arg) => arg.ToLowerInvariant() is
-            "--shoot-patch" or "--shoot-docs" or "--make-patch-kit" or "--gen-readymaps";
+            "--shoot-patch" or "--shoot-docs" or "--make-patch-kit" or "--gen-readymaps" or "--repair-kit";
 
         protected override void OnStartup(StartupEventArgs e)
         {

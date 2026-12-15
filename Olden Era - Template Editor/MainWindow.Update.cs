@@ -40,8 +40,8 @@ namespace Olden_Era___Template_Editor
 
         private void ShowUpdateBanner(UpdateInfo info)
         {
-            string newLabel = FormatVersion(info.Version);
-            string curLabel = FormatVersion(UpdateService.CurrentVersion);
+            string newLabel = UpdateService.FormatVersion(info.Version);
+            string curLabel = UpdateService.FormatVersion(UpdateService.CurrentVersion);
             TxtUpdateBanner.Text = L.Get("S.Upd.Available", newLabel, curLabel);
             BtnUpdateNotes.Visibility = string.IsNullOrWhiteSpace(info.ReleaseNotes)
                 ? Visibility.Collapsed

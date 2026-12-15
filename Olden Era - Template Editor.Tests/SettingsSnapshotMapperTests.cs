@@ -122,6 +122,25 @@ public class SettingsSnapshotMapperTests
     { Assert.Throws<JsonException>(() => Presets.ToGeneratorSettings(new SettingsFile { BonusesJson = bonus })); }
 
     [Fact]
+    public void SliderChangePreservesOtherHiddenValuesInSameGroup()
+    {
+        var original = Input();
+        var baseline = SettingsSnapshotMapper.Clone(original);
+        baseline.ZoneCfg.Advanced.GuardRandomization = .05;
+        baseline.ZoneCfg.Advanced.PlayerZoneSize = 1;
+        baseline.ProfileOptions.ImportedNativeConfiguration = null;
+        var edit = SettingsSnapshotMapper.Clone(baseline);
+        edit.ZoneCfg.Advanced.NeutralHighCastleCount = 8;
+        edit.ProfileOptions.GameSeed = 17;
+        var result = GeneratorSettingsOverlay.Merge(original, baseline, edit);
+        Assert.Equal(8, result.ZoneCfg.Advanced.NeutralHighCastleCount);
+        Assert.Equal(.125, result.ZoneCfg.Advanced.GuardRandomization);
+        Assert.Equal(1.75, result.ZoneCfg.Advanced.PlayerZoneSize);
+        Assert.Equal(17, result.ProfileOptions.GameSeed);
+        Assert.NotNull(result.ProfileOptions.ImportedNativeConfiguration);
+    }
+
+    [Fact]
     public void InvalidOrUnsupportedSnapshotCannotSilentlyUseDifferentDefaults()
     {
         var file = new SettingsFile { GeneratorSnapshot = JsonSerializer.SerializeToElement(new[] { 1 }) };

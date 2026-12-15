@@ -1,14 +1,14 @@
 {
   "name": "1v1 Asceticism",
   "gameMode": "Classic",
-  "description": "Игроки: 2; альянсы: FFA. Размер: 144 × 144. Победа: Стандартные условия. Герои: 3–6. Богатство: Обычная; опасность карты: Обычная; темп: Прежний профиль. Seed: 000006C1; профиль: olden-era-0.82.10; алгоритм: aurora-generator-2.",
+  "description": "Игроки: 2; альянсы: FFA. Размер: 144 × 144. Победа: Стандартные условия. Герои: 3–6. Богатство: Обычная; опасность карты: Обычная; темп: Прежний темп. Seed: 000006C1; профиль: olden-era-0.82.10; алгоритм: aurora-generator-3.",
   "displayWinCondition": "win_condition_1",
   "descBlocks": {
     "blocks": [
       {
         "type": "text",
         "p": [
-          "Игроки: 2; альянсы: FFA. Размер: 144 × 144. Победа: Стандартные условия. Герои: 3–6. Богатство: Обычная; опасность карты: Обычная; темп: Прежний профиль. Seed: 000006C1; профиль: olden-era-0.82.10; алгоритм: aurora-generator-2."
+          "Игроки: 2; альянсы: FFA. Размер: 144 × 144. Победа: Стандартные условия. Герои: 3–6. Богатство: Обычная; опасность карты: Обычная; темп: Прежний темп. Seed: 000006C1; профиль: olden-era-0.82.10; алгоритм: aurora-generator-3."
         ]
       },
       {
@@ -154,8 +154,8 @@
           "guardedContentValuePerArea": 1028,
           "unguardedContentValue": 22045,
           "unguardedContentValuePerArea": 205,
-          "resourcesValue": 14696,
-          "resourcesValuePerArea": 128,
+          "resourcesValue": 29393,
+          "resourcesValuePerArea": 257,
           "mainObjects": [
             {
               "type": "Spawn",
@@ -208,6 +208,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -222,6 +223,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -305,8 +307,8 @@
           "guardedContentValuePerArea": 514,
           "unguardedContentValue": 11022,
           "unguardedContentValuePerArea": 102,
-          "resourcesValue": 5511,
-          "resourcesValuePerArea": 51,
+          "resourcesValue": 11022,
+          "resourcesValuePerArea": 102,
           "mainObjects": [],
           "zoneBiome": {
             "type": "MatchZone",
@@ -323,6 +325,7 @@
           "crossroadsPosition": 0,
           "roads": [
             {
+              "type": "Dirt",
               "from": {
                 "type": "Connection",
                 "args": [
@@ -337,6 +340,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "Connection",
                 "args": [
@@ -420,8 +424,8 @@
           "guardedContentValuePerArea": 1182,
           "unguardedContentValue": 19267,
           "unguardedContentValuePerArea": 177,
-          "resourcesValue": 11620,
-          "resourcesValuePerArea": 103,
+          "resourcesValue": 23239,
+          "resourcesValuePerArea": 207,
           "mainObjects": [],
           "zoneBiome": {
             "type": "MatchZone",
@@ -436,22 +440,7 @@
             "args": []
           },
           "crossroadsPosition": 0,
-          "roads": [
-            {
-              "from": {
-                "type": "Connection",
-                "args": [
-                  "Rnd-E-D"
-                ]
-              },
-              "to": {
-                "type": "Connection",
-                "args": [
-                  "Rnd-E-D"
-                ]
-              }
-            }
-          ]
+          "roads": []
         },
         {
           "name": "Spawn-A",
@@ -521,8 +510,8 @@
           "guardedContentValuePerArea": 1028,
           "unguardedContentValue": 22045,
           "unguardedContentValuePerArea": 205,
-          "resourcesValue": 14696,
-          "resourcesValuePerArea": 128,
+          "resourcesValue": 29393,
+          "resourcesValuePerArea": 257,
           "mainObjects": [
             {
               "type": "Spawn",
@@ -575,6 +564,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -589,6 +579,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "MainObject",
                 "args": [
@@ -672,8 +663,8 @@
           "guardedContentValuePerArea": 514,
           "unguardedContentValue": 11022,
           "unguardedContentValuePerArea": 102,
-          "resourcesValue": 5511,
-          "resourcesValuePerArea": 51,
+          "resourcesValue": 11022,
+          "resourcesValuePerArea": 102,
           "mainObjects": [],
           "zoneBiome": {
             "type": "MatchZone",
@@ -690,6 +681,7 @@
           "crossroadsPosition": 0,
           "roads": [
             {
+              "type": "Dirt",
               "from": {
                 "type": "Connection",
                 "args": [
@@ -704,6 +696,7 @@
               }
             },
             {
+              "type": "Dirt",
               "from": {
                 "type": "Connection",
                 "args": [
@@ -787,8 +780,8 @@
           "guardedContentValuePerArea": 1182,
           "unguardedContentValue": 19267,
           "unguardedContentValuePerArea": 177,
-          "resourcesValue": 11620,
-          "resourcesValuePerArea": 103,
+          "resourcesValue": 23239,
+          "resourcesValuePerArea": 207,
           "mainObjects": [],
           "zoneBiome": {
             "type": "MatchZone",
@@ -803,22 +796,7 @@
             "args": []
           },
           "crossroadsPosition": 0,
-          "roads": [
-            {
-              "from": {
-                "type": "Connection",
-                "args": [
-                  "Rnd-C-F"
-                ]
-              },
-              "to": {
-                "type": "Connection",
-                "args": [
-                  "Rnd-C-F"
-                ]
-              }
-            }
-          ]
+          "roads": []
         }
       ],
       "connections": [

@@ -54,6 +54,10 @@ public sealed class TemplatePropertiesDraft
             && (!_existingErrors.Contains((issue.Code, issue.Path, issue.Message))
                 || issue.Code != "graph.invalid" && issue.Code != "variants.spawns" && ChangedAt(issue.Path, candidate))).ToArray();
         if (added.Length > 0) throw new InvalidOperationException(string.Join("\n", added.Take(15).Select(issue => $"{issue.Path}: {issue.Message}")));
+        // Only unchanged, already present stock markers can reach this point. New values above
+        // still fail strict validation and unrelated reference errors remain visible.
+        findings = findings.Select(issue => issue.Code is "guard.nativeCenter" or "guard.nativeValue"
+            ? issue with { Severity = TemplateIssueSeverity.Information } : issue).ToArray();
         return result;
     }
 

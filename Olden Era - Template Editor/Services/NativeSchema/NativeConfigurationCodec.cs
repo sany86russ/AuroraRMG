@@ -20,6 +20,7 @@ public static class NativeConfigurationCodec
 
     public static NativeGeneratorConfiguration ParseJson(string json)
     {
+        TemplateJsonReader.GuardBeforeDeserialize(json);
         var root = JsonNode.Parse(json) as JsonObject
             ?? throw new JsonException("Native generator settings must be an object.");
         // Requiring both distinguishes native inputs from map/save/schema objects.
@@ -95,7 +96,9 @@ public static class NativeConfigurationCodec
         ArgumentNullException.ThrowIfNull(configuration);
         Validate(configuration);
         var encodedFields = new HashSet<string>(StringComparer.Ordinal)
-        { "flags", "size", "spawnCount", "richness", "difficulty", "finalBattleDay", "tournamentDays" };
+        { "flags", "size", "spawnCount", "richness", "difficulty" };
+        if (configuration.Flags.HasFlag(NativeSchemaFlags.FinalBattleWinCon)) encodedFields.Add("finalBattleDay");
+        if (configuration.Flags.HasFlag(NativeSchemaFlags.TournamentWinCon)) encodedFields.Add("tournamentDays");
         if (configuration.Raw.Any(property => property.Value is not null && !encodedFields.Contains(property.Key)))
             throw new InvalidOperationException("The native compact format cannot preserve all JSON settings (including hero limits and seed); export JSON instead.");
         var bytes = new byte[16];
