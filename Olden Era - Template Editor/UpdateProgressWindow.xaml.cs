@@ -24,7 +24,7 @@ namespace Olden_Era___Template_Editor
 
         private void RefreshLanguage()
         {
-            TitleText.Text = Services.Localization.LocalizationManager.T("S.Upd.DownTitle", Format(_info.Version));
+            TitleText.Text = Services.Localization.LocalizationManager.T("S.Upd.DownTitle", UpdateService.FormatVersion(_info.Version));
             StatusText.Text = _progress is { } p
                 ? Services.Localization.LocalizationManager.T("S.Upd.Pct", (p * 100).ToString("0")) + (_info.AssetSize > 0 ? Services.Localization.LocalizationManager.T("S.Upd.OfMb", Mb(_info.AssetSize * p), Mb(_info.AssetSize)) : "")
                 : Services.Localization.LocalizationManager.T(_statusKey);
@@ -104,9 +104,6 @@ namespace Olden_Era___Template_Editor
                 _cts.Cancel(); // RunAsync closes the dialog after download cleanup finishes.
             }
         }
-
-        private static string Format(Version v)
-            => v.Build > 0 ? $"v{v.Major}.{v.Minor}.{v.Build}" : $"v{v.Major}.{v.Minor}";
 
         private static string Mb(double bytes) => (bytes / 1024d / 1024d).ToString("0.0", Services.Localization.LocalizationManager.Instance.Culture);
     }

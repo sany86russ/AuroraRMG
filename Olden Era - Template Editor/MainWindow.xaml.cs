@@ -1,6 +1,7 @@
 using Microsoft.Win32;
 using Olden_Era___Template_Editor.Models;
 using Olden_Era___Template_Editor.Services;
+using Olden_Era___Template_Editor.Services.Update;
 using OldenEraTemplateEditor.Models;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -186,8 +187,7 @@ namespace Olden_Era___Template_Editor
             Width = Math.Min(Width, area.Width);
 
             // Stamp version from assembly metadata into all visible locations.
-            var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-            string versionLabel = version != null ? FormatVersion(version) : "v?";
+            string versionLabel = UpdateService.FormatVersion(UpdateService.CurrentVersion);
             _baseTitle = $"AuroraRMG {versionLabel}";           // taskbar / window title
             TxtVersionBadge.Text = versionLabel;                 // badge next to the wordmark
             TxtAppTitle.Text = $"AuroraRMG {versionLabel}";
@@ -522,11 +522,6 @@ namespace Olden_Era___Template_Editor
             PopulateZoneContentMenu(CmbHubZoneUtilityStructureContentPreset,      null, ContentItemGroup.UtilityStructures);
             PopulateZoneContentMenu(CmbHubZoneHeroImprovementContentPreset,       null, ContentItemGroup.HeroImprovementStructures);
         }
-
-
-        // Formats a Version as "vMajor.Minor" or "vMajor.Minor.Build" when build > 0.
-        private static string FormatVersion(Version v)
-            => v.Build > 0 ? $"v{v.Major}.{v.Minor}.{v.Build}" : $"v{v.Major}.{v.Minor}";
 
 
         private void MarkDirty()

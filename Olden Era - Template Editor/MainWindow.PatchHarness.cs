@@ -74,6 +74,10 @@ public partial class MainWindow
         Services.Export.ExportDestination.EnsureOutsideGame(directory);
         Directory.CreateDirectory(directory);
         var checks = new List<string>();
+        string releaseTag = $"v{Services.Update.UpdateService.CurrentVersion}";
+        Require(TxtVersionBadge.Text == releaseTag && TxtAppTitle.Text == $"AuroraRMG {releaseTag}",
+            "The main window is missing part of the release version.");
+        checks.Add($"Version: main window and badge show {releaseTag}.");
         var catalog = await CurrentPatchCatalog(true);
         SetMode(advanced: false, persist: false);
         CmbSimpleType.SelectedIndex = 0; ApplySimplePlayerSelection(5, false);
@@ -212,7 +216,9 @@ public partial class MainWindow
         SetMode(false); BtnSimpleGenerate_Click(this, new());
         Require(_generatedTemplate is not null && !_templateOutdated && _generatedSettingsSnapshot is not null, "Simple generation did not finish.");
         Require(_generatedTemplate!.SpawnInfos?.Count == 5, "Odd team assignment was lost in Simple.");
-        RenameGeneratedTemplate("Patch UI verification");
+        // These examples are also visible in the bilingual user guide.
+        bool english = L.CurrentLanguage == Services.Localization.AppLanguage.En;
+        RenameGeneratedTemplate(english ? "Crossroads 2v2v1" : "Перекрёсток 2v2v1");
         Require(!_templateOutdated && _generatedSettingsSnapshot!.TemplateName == _generatedTemplate.Name && _lastQuickSettings?.TemplateName == _generatedTemplate.Name,
             "Renaming a generated template did not update its reproducible input.");
         var generated = _generatedSettingsSnapshot!;
@@ -340,7 +346,7 @@ public partial class MainWindow
         var advancedSeed = BuildSettings().Seed;
         SetMode(advanced: false, persist: false);
         Require(_simpleDocument.Path is null, "Simple settings reused the Advanced document path.");
-        string quickPath = Path.Combine(directory, "settings-quick.oetgs");
+        string quickPath = Path.Combine(directory, english ? "Four roads.oetgs" : "Четыре дороги.oetgs");
         WriteSettingsDocument(quickPath, simple: true);
         string savedQuickSeed = TxtSimpleSeed.Text;
         Require(!File.ReadAllText(quickPath).Contains("privateAdvancedMetadata", StringComparison.Ordinal),
@@ -424,7 +430,7 @@ public partial class MainWindow
         checks.Add("Native editor: applying a real conditional row preserves its selection and branches; duplicate raw properties are rejected.");
         await CapturePatchWindowAsync(new TemplatePropertiesWindow(regenerated), directory, "properties");
         await CapturePatchWindowAsync(new TemplateBulkEditWindow(regenerated), directory, "bulk");
-        var examplePool = new OldenEraTemplateEditor.Models.GamePool { Name = "UI verification pool", Groups = [new() { Weight = 1.5, Content = [new() { Sid = rewardObject.Sid, Weight = .25, Variant = -1 }] }] };
+        var examplePool = new OldenEraTemplateEditor.Models.GamePool { Name = "aurora_scrolls", Groups = [new() { Weight = 1.5, Content = [new() { Sid = rewardObject.Sid, Weight = .25, Variant = -1 }] }] };
         await CapturePatchWindowAsync(new ContentPoolCreatorWindow(regenerated, examplePool), directory, "pool-creator");
         await CapturePatchWindowAsync(new TemplateEditorWindow(regenerated), directory, "editor", window =>
         {

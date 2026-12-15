@@ -5,6 +5,20 @@ namespace Olden_Era___Template_Editor.Tests;
 public class UpdateServiceTests
 {
     [Theory]
+    [InlineData("1.13.0.0", "v1.13.0")]
+    [InlineData("1.12.1.0", "v1.12.1")]
+    [InlineData("2.0", "v2.0.0")]
+    public void DisplayVersionMatchesReleaseTag(string assemblyVersion, string expected)
+    {
+        var version = Version.Parse(assemblyVersion);
+        string label = UpdateService.FormatVersion(version);
+        Assert.Equal(expected, label);
+        Assert.True(UpdateService.TryParseTag(label, out var fromLabel));
+        Assert.True(UpdateService.TryParseTag(assemblyVersion, out var fromAssembly));
+        Assert.Equal(fromAssembly, fromLabel);
+    }
+
+    [Theory]
     [InlineData("v0.8.0", 0, 8, 0)]
     [InlineData("0.8.0", 0, 8, 0)]
     [InlineData("V1.2.3", 1, 2, 3)]
