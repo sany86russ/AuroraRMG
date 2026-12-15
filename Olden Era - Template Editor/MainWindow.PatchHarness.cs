@@ -60,10 +60,25 @@ public partial class MainWindow
         SetMode(advanced: false, persist: false);
         CmbSimpleType.SelectedIndex = 0; ApplySimplePlayerSelection(5, false);
         Require(CmbSimpleType.SelectedIndex == 1 && SldSimplePlayers.Value == 5, "Duel options silently clamped the new player count.");
-        CmbSimpleType.SelectedIndex = 5; ApplySimplePlayerSelection(2, false);
+        int previousVictory = CmbSimpleVictory.SelectedIndex;
+        CmbSimpleType.SelectedIndex = 5;
+        Require(!CmbSimpleVictory.IsEnabled && BuildQuickOptions().VictoryCondition == "win_condition_5", "Solo victory was editable or incorrect.");
+        ApplySimplePlayerSelection(2, false);
+        Require(CmbSimpleVictory.IsEnabled && CmbSimpleVictory.SelectedIndex == previousVictory, "Leaving Solo changed victory.");
         Require(CmbSimpleType.SelectedIndex == 1 && SldSimplePlayers.Value == 2, "Solo options silently clamped the new player count.");
         checks.Add("Simple: options can change Duel to five players and Solo to two without clamping.");
+        var soloSettings = CaptureSimpleSettings();
+        soloSettings.Type = (int)QuickGameType.Solo;
+        soloSettings.Victory = Array.IndexOf(OldenEraTemplateEditor.Models.KnownValues.VictoryConditionIds, "win_condition_8");
+        soloSettings.CaptureStableIds();
+        ApplySimpleState(soloSettings);
+        CmbSimpleType.SelectedIndex = (int)QuickGameType.FreeForAll;
+        Require(CmbSimpleVictory.SelectedIndex == soloSettings.Victory, "A loaded Solo document restored a different document's victory.");
+        CmbSimpleVictory.SelectedIndex = previousVictory;
+        checks.Add("Simple: leaving a restored Solo document brings back its own victory setting.");
         _simpleProfileOptions = GenerationProfileOptions.CurrentDefaults();
+        _simpleProfileOptions.AlgorithmVersion = GenerationProfileOptions.PreviousAlgorithm;
+        RefreshSimpleProfile();
         CmbSimpleType.SelectedIndex = 4; SldSimplePlayers.Value = 4; TxtSimpleSeed.Text = "000006C1";
         BtnSimpleGenerate_Click(this, new());
         Require(_lastQuickSettings?.Topology == MapTopology.Lanes && _generatedSettingsSnapshot?.Topology == MapTopology.Lanes
@@ -75,6 +90,23 @@ public partial class MainWindow
         Require(TxtSimpleSummary.Text.Contains(L.Get("S.Topo.Ring")) && _generatedSettingsSnapshot?.Topology == MapTopology.Lanes,
             "Restoring language changed the topology summary or captured input.");
         checks.Add("Preview: effective tempo topology is shown in both languages while the original Lanes input remains captured.");
+        _simpleProfileOptions = GenerationProfileOptions.CurrentDefaults();
+        RefreshSimpleProfile();
+        CmbQuickRichness.SelectedIndex = (int)MapRichness.Rich;
+        CmbQuickChallenge.SelectedIndex = (int)MapChallenge.Hard;
+        CmbQuickTempo.SelectedIndex = (int)MapTempo.Exploration;
+        BtnSimpleGenerate_Click(this, new());
+        Require(_generatedTopology == MapTopology.Lanes && TxtSimpleSummary.Text.Contains(L.Get("S.Topo.Lanes"))
+            && _generatedTemplate?.Variants?[0].Connections?.Any(c => c.Name?.StartsWith("Lane", StringComparison.Ordinal) == true) == true,
+            "Current pacing replaced the requested lanes.");
+        checks.Add("Simple: current pacing preserves the selected lanes in the graph and summary.");
+        Require(_generatedSettingsSnapshot?.ProfileOptions is { Richness: MapRichness.Rich, Challenge: MapChallenge.Hard, Tempo: MapTempo.Exploration }
+            && QuickMetrics.Visibility == Visibility.Visible, "Quick profile controls did not reach the generated snapshot or metrics.");
+        if (SimplePreviewBox.Visibility != Visibility.Visible) BtnSimpleTogglePreview_Click(this, new());
+        await CaptureMainPatchAsync(directory, "current-lanes");
+        CmbQuickChallenge.SelectedIndex = (int)MapChallenge.Easy;
+        Require(QuickMetrics.Visibility == Visibility.Collapsed && !BtnSimpleSave.IsEnabled, "Outdated quick metrics or export remained available.");
+        checks.Add("Simple: quick controls reach the snapshot and invalidate metrics and export on edit.");
         var manualOptions = GenerationProfileOptions.CurrentDefaults();
         manualOptions.Alliances = new() { Enabled = true, Preset = "auto", Slots = [new() { Player = 1, Alliance = 1, Locked = true }, new() { Player = 2, Alliance = 2, Locked = false }] };
         var manualDialog = new GenerationOptionsWindow(manualOptions, 2);
@@ -103,6 +135,7 @@ public partial class MainWindow
             "Real WPF bonuses cannot be generated or reproduced in Balanced tempo.");
         checks.Add("WPF bonus: Balanced tempo and restored settings produce identical JSON.");
         _simpleProfileOptions = GenerationProfileOptions.CurrentDefaults();
+        RefreshSimpleProfile();
         CmbSimpleType.SelectedIndex = 3; SldSimplePlayers.Value = 5; TxtSimpleSeed.Text = "00ABC123";
         _simpleProfileOptions.Alliances = new() { Enabled = true, Preset = "2v2v1", Layout = AllianceLayout.TeamRegions };
         SetMode(false); BtnSimpleGenerate_Click(this, new());
@@ -121,6 +154,13 @@ public partial class MainWindow
         if (SimplePreviewBox.Visibility != Visibility.Visible) BtnSimpleTogglePreview_Click(this, new());
         Require(ImgSimplePreview.Source is not null, "Showing the Simple preview did not render the generated graph.");
         await CaptureMainPatchAsync(directory, "main-simple");
+        var (originalWidth, originalHeight) = (Width, Height);
+        Width = MinWidth; Height = MinHeight;
+        await CaptureMainPatchAsync(directory, "main-compact");
+        Require(ImgSimplePreview.ActualHeight > 60 && BtnSimpleOpenAdvanced.TransformToAncestor((FrameworkElement)Content)
+            .Transform(new Point(0, BtnSimpleOpenAdvanced.ActualHeight)).Y <= ActualHeight, "Compact layout clipped the preview or actions.");
+        Width = originalWidth; Height = originalHeight;
+        checks.Add("Simple: compact preview and actions fit at minimum size.");
         ChkSimplePortals.IsChecked = !ChkSimplePortals.IsChecked;
         Require(_templateOutdated && !BtnSimpleSave.IsEnabled && !BtnSimpleSaveToGame.IsEnabled && !await CanExportGeneratedTemplate(), "Simple stale export was not blocked.");
         checks.Add("Simple: changing portals marks output stale and blocks both export paths.");
