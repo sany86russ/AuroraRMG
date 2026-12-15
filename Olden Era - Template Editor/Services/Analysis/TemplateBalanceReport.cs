@@ -110,9 +110,7 @@ namespace Olden_Era___Template_Editor.Services.Analysis
             var playerZones = new List<(string SpawnId, string ZoneName, Zone Zone)>();
             foreach (Zone z in zones)
             {
-                MainObject? spawn = z.MainObjects?.FirstOrDefault(o => o is not null
-                    && string.Equals(o.Type, "Spawn", StringComparison.Ordinal)
-                    && Array.IndexOf(KnownValues.SpawnPlayers, o.Spawn ?? "") >= 0);
+                MainObject? spawn = z.MainObjects?.FirstOrDefault(KnownValues.IsPlayerStart);
                 if (spawn != null && !string.IsNullOrWhiteSpace(z.Name))
                     playerZones.Add((spawn.Spawn ?? z.Name, z.Name, z));
             }

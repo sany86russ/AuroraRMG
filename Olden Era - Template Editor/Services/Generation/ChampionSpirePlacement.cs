@@ -41,12 +41,9 @@ internal static class ChampionSpirePlacement
     {
         var accessible = ZonesWithSpireAccess(variant, LinkedSpireZones(template, variant));
         return (variant.Zones ?? []).Where(zone => zone is not null && !accessible.Contains(zone.Name)
-                && zone.MainObjects?.Any(IsPlayerStart) == true)
+                && zone.MainObjects?.Any(KnownValues.IsPlayerStart) == true)
             .Select(zone => zone.Name).ToArray();
     }
-
-    private static bool IsPlayerStart(MainObject? obj) => obj is { Type: "Spawn", Spawn: { } player }
-        && KnownValues.SpawnPlayers.Contains(player, StringComparer.Ordinal);
 
     /// <summary>Preserves authored spires and fills starts that lack access in isolated tournament regions.</summary>
     public static void AddToStarts(RmgTemplate template)
@@ -65,7 +62,7 @@ internal static class ChampionSpirePlacement
                 if (zone?.MainObjects is not { } objects || accessible.Contains(zone.Name)) continue;
                 for (int index = 0; index < objects.Count; index++)
                 {
-                    if (!IsPlayerStart(objects[index])) continue;
+                    if (!KnownValues.IsPlayerStart(objects[index])) continue;
                     string player = objects[index].Spawn!;
                     string stem = $"aurora_champion_spire_{variantIndex + 1}_{player}";
                     string group = stem;

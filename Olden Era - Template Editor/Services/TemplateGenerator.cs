@@ -415,19 +415,21 @@ namespace Olden_Era___Template_Editor.Services
         /// Clamped at 0 because a negative <c>heroCountMin</c> is not a value the engine ever ships
         /// (it happened whenever the increment exceeded the starting limit).
         /// </summary>
-        internal static int EffectiveHeroCountMin(HeroSettings hero) =>
-            Math.Max(0, hero.HeroCountMin - hero.HeroCountIncrement);
+        internal static int EffectiveHeroCountMin(HeroSettings hero) => EffectiveHeroCountMin(hero, 1);
+
+        internal static int StartingTownCount(bool ownsExtras, int towns) => ownsExtras ? Math.Max(1, towns) : 1;
+        internal static long StartingTownGrant(int towns, int increment) => (long)towns * Math.Max(0, increment);
 
         /// <summary>Same known arithmetic with an explicit owned-town count; game acceptance remains required for multi-town starts.</summary>
         internal static int EffectiveHeroCountMin(HeroSettings hero, int startingOwnedTowns)
         {
             if (startingOwnedTowns < 1) throw new ArgumentOutOfRangeException(nameof(startingOwnedTowns));
-            long baseline = (long)hero.HeroCountMin - (long)Math.Max(0, hero.HeroCountIncrement) * startingOwnedTowns;
+            long baseline = (long)hero.HeroCountMin - StartingTownGrant(startingOwnedTowns, hero.HeroCountIncrement);
             return (int)Math.Clamp(baseline, 0, int.MaxValue);
         }
 
         private static int StartingHeroBaseline(GeneratorSettings settings) => settings.ProfileOptions.UsesVersionedRules
-            ? EffectiveHeroCountMin(settings.HeroSettings, settings.PlayerStartsWithCastles ? Math.Max(1, settings.ZoneCfg.PlayerZoneCastles) : 1)
+            ? EffectiveHeroCountMin(settings.HeroSettings, StartingTownCount(settings.PlayerStartsWithCastles, settings.ZoneCfg.PlayerZoneCastles))
             : EffectiveHeroCountMin(settings.HeroSettings);
 
         private static GameRules BuildGameRules(GeneratorSettings settings, string effectiveVictoryCondition) => new()

@@ -339,7 +339,7 @@ public static class TemplateCompatibilityValidator
                 IReadOnlyList<Connection> graphConnections = connections;
                 if (template.GameRules?.WinConditions?.Tournament == true)
                 {
-                    var tournamentStarts = zones.Where(z => z.MainObjects?.Any(o => o.Type == "Spawn" && IsPlayer(o.Spawn ?? "")) == true).ToList();
+                    var tournamentStarts = zones.Where(z => z.MainObjects?.Any(KnownValues.IsPlayerStart) == true).ToList();
                     if (tournamentStarts.Count == 2)
                         graphConnections = [.. connections, new Connection { From = tournamentStarts[0].Name, To = tournamentStarts[1].Name, ConnectionType = "Direct" }];
                 }
@@ -357,8 +357,8 @@ public static class TemplateCompatibilityValidator
             foreach (var obj in objects)
                 if (obj.Spawn is { Length: > 0 } spawn)
                 {
-                    if (IsPlayer(spawn)) spawns.Add(spawn);
-                    else if (spawn != "None") Error("spawn.unknown", path + ".zones.mainObjects.spawn", $"Unknown player spawn '{spawn}'.");
+                    if (KnownValues.IsPlayerStart(obj)) spawns.Add(spawn);
+                    else if (spawn != "None" && !IsPlayer(spawn)) Error("spawn.unknown", path + ".zones.mainObjects.spawn", $"Unknown player spawn '{spawn}'.");
                 }
             variantSpawns.Add(spawns);
             if (variantSpawns.Count > 1 && !spawns.SetEquals(variantSpawns[0]))
@@ -407,8 +407,18 @@ public static class TemplateCompatibilityValidator
                             $"A linked Hell Light Spire is unreachable from tournament starts: {string.Join(", ", inaccessible)}.");
                 }
             }
-            if (win?.LostStartCity == true && !objects.Any(o => o.IsKeyObject == true && IsCity(o)))
-                Warn("win.capitalUnverified", path, "Capital defeat is enabled without a key city; legacy start-city semantics need game verification.");
+            if (win?.LostStartCity == true)
+            {
+                var keys = objects.Where(o => o.IsKeyObject == true && IsCity(o)).ToList();
+                if (keys.Count == 0)
+                    Warn("win.capitalUnverified", path, "Capital defeat is enabled without a key city; legacy start-city semantics need game verification.");
+                else
+                {
+                    var missing = spawns.Except(keys.Select(o => o.Type == "Spawn" ? o.Spawn : o.Owner), StringComparer.Ordinal).Order().ToList();
+                    if (missing.Count > 0)
+                        Warn("win.capitalIncomplete", path, $"No key city is assigned to: {string.Join(", ", missing)}.");
+                }
+            }
         }
 
         private void ValidateZone(Zone zone, string path, HashSet<string> names, HashSet<string> connectionNames,

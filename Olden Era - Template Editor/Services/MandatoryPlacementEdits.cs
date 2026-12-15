@@ -15,6 +15,17 @@ internal static class MandatoryPlacementEdits
 
     private sealed record Edit(Zone Zone, MandatoryContentGroup Original, MandatoryContentGroup Replacement);
 
+    // Rules are authored before teams, caps and town distribution have settled. Check
+    // the actual consumer in each variant. Keep non-numeric or unknown rule forms visible
+    // to the validator instead of attempting to interpret them.
+    internal static bool MissingObject(Zone zone, ContentPlacementRule rule) =>
+        rule is { Type: "MainObject", Args.Count: 1 }
+        && int.TryParse(rule.Args[0], NumberStyles.None, CultureInfo.InvariantCulture, out int index)
+        && index >= (zone.MainObjects?.Count ?? 0);
+
+    internal static void FitToFinalZones(RmgTemplate template, IEnumerable<Zone> zones) =>
+        Prepare(template, zones, (zone, rule) => MissingObject(zone, rule) ? new(true, null) : default)();
+
     internal static RuleChange ReindexMainObject(ContentPlacementRule rule, int deletedIndex)
     {
         if (rule is not { Type: "MainObject", Args.Count: > 0 }
@@ -41,8 +52,24 @@ internal static class MandatoryPlacementEdits
         foreach (string name in (zone.MandatoryContent ?? []).Where(name => !string.IsNullOrEmpty(name)).Distinct(StringComparer.Ordinal))
         {
             var matching = byName[name];
-            var changed = matching.FirstOrDefault(group => (group.Content ?? []).Any(item =>
-                item?.Rules?.Any(rule => rule is not null && decide(zone, rule).ChangesRule) == true));
+            // A decision may concern a specific occurrence of an otherwise identical rule.
+            // Evaluate it once against the original and apply it at the same slot on the copy.
+            var decisions = new Dictionary<(int Item, int Rule), RuleChange>();
+            MandatoryContentGroup? changed = null;
+            foreach (var group in matching)
+            {
+                for (int i = 0; i < (group.Content?.Count ?? 0); i++)
+                {
+                    if (group.Content![i]?.Rules is not { } rules) continue;
+                    for (int r = 0; r < rules.Count; r++)
+                    {
+                        if (rules[r] is not { } rule) continue;
+                        var change = decide(zone, rule);
+                        if (change.ChangesRule) decisions.Add((i, r), change);
+                    }
+                }
+                if (decisions.Count > 0) { changed = group; break; }
+            }
             if (changed is null) continue;
             if (matching.Skip(1).Any())
                 throw new InvalidOperationException(LocalizationManager.T("S.EC.AmbiguousMandatoryPlacement", name, zone.Name));
@@ -58,16 +85,16 @@ internal static class MandatoryPlacementEdits
                 for (int suffix = 2; !reserved.Add(copy.Name); suffix++)
                     copy.Name = stem + "_" + suffix.ToString(CultureInfo.InvariantCulture);
             }
-            foreach (var item in copy.Content ?? [])
+            for (int i = 0; i < (copy.Content?.Count ?? 0); i++)
             {
+                var item = copy.Content![i];
                 if (item?.Rules is not { Count: > 0 } rules) continue;
-                rules.RemoveAll(rule =>
+                for (int r = rules.Count - 1; r >= 0; r--)
                 {
-                    if (rule is null) return false;
-                    var change = decide(zone, rule);
-                    if (change.Argument is { } replacement) rule.Args![0] = replacement;
-                    return change.Remove;
-                });
+                    if (!decisions.TryGetValue((i, r), out var change)) continue;
+                    if (change.Remove) rules.RemoveAt(r);
+                    else if (change.Argument is { } replacement) rules[r].Args![0] = replacement;
+                }
                 if (rules.Count == 0) item.Rules = null;
             }
             plan.Add(new(zone, changed, copy));

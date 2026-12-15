@@ -65,10 +65,10 @@ public static class GenerationProfileApplier
             throw new ArgumentException("Town and initial-unit counts must be nonnegative.");
         if (profile.EnableRivers && (!double.IsFinite(profile.RiverTributarySpacing) || profile.RiverTributarySpacing <= 0))
             throw new ArgumentException("Enabled rivers need positive finite tributary spacing.");
-        if (profile.UsesVersionedRules && (source.HeroSettings.HeroCountMin < 1 || source.HeroSettings.HeroCountMax < source.HeroSettings.HeroCountMin || source.HeroSettings.HeroCountIncrement < 0))
+        if (profile.UsesVersionedRules && !source.SingleHeroMode && (source.HeroSettings.HeroCountMin < 1 || source.HeroSettings.HeroCountMax < source.HeroSettings.HeroCountMin || source.HeroSettings.HeroCountIncrement < 0))
             throw new ArgumentException("Hero limits need a positive starting minimum, maximum at least the minimum, and nonnegative per-town increment.");
-        int ownedStartingTowns = source.PlayerStartsWithCastles ? Math.Max(1, source.ZoneCfg.PlayerZoneCastles) : 1;
-        if (profile.UsesVersionedRules && !source.SingleHeroMode && (long)ownedStartingTowns * source.HeroSettings.HeroCountIncrement > source.HeroSettings.HeroCountMin)
+        int ownedStartingTowns = TemplateGenerator.StartingTownCount(source.PlayerStartsWithCastles, source.ZoneCfg.PlayerZoneCastles);
+        if (profile.UsesVersionedRules && !source.SingleHeroMode && TemplateGenerator.StartingTownGrant(ownedStartingTowns, source.HeroSettings.HeroCountIncrement) > source.HeroSettings.HeroCountMin)
             throw new ArgumentException("The owned starting towns already grant more hero capacity than the requested starting minimum. Increase that minimum or reduce the per-town increment/starting owned towns.");
         bool copied = false;
         if (profile.UsesRoutePlanning)
@@ -156,7 +156,7 @@ public static class GenerationProfileApplier
             if (win.GladiatorArena == true && settings.PlayerCount == 2
                 && !((variant.Zones ?? []).SelectMany(z => z.MainObjects ?? []).Any(o => o.Type == "GladiatorArena") || (variant.Connections ?? []).Any(c => c.ConnectionType == "GladiatorArena")))
             {
-                var starts = (variant.Zones ?? []).Where(z => z.MainObjects?.Any(o => o.Type == "Spawn" && Array.IndexOf(KnownValues.SpawnPlayers, o.Spawn) >= 0) == true).ToList();
+                var starts = (variant.Zones ?? []).Where(z => z.MainObjects?.Any(KnownValues.IsPlayerStart) == true).ToList();
                 variant.Connections ??= [];
                 variant.Connections.Add(new() { Name = "Final-Battle-Arena", From = starts[0].Name, To = starts[1].Name, ConnectionType = "GladiatorArena" });
             }
@@ -168,6 +168,7 @@ public static class GenerationProfileApplier
             }
             if (profile.UsesRoutePlanning)
             {
+                MandatoryPlacementEdits.FitToFinalZones(template, variant.Zones ?? []);
                 TeamLayoutBuilder.RebuildConnectionRoads(variant, settings.GenerateRoads, planned: true);
                 if (variant.Orientation is { } orientation && variant.Zones is { Count: > 0 } zones)
                     orientation.RandomAngleStep = 360.0 / zones.Count;
@@ -224,7 +225,7 @@ public static class GenerationProfileApplier
         double tempo = profile.Tempo == MapTempo.EarlyContact ? .75 : profile.Tempo == MapTempo.Exploration ? 1.25 : 1;
         foreach (var zone in variant.Zones ?? [])
         {
-            bool start = zone.MainObjects?.Any(o => o.Type == "Spawn" && Array.IndexOf(KnownValues.SpawnPlayers, o.Spawn) >= 0) == true;
+            bool start = zone.MainObjects?.Any(KnownValues.IsPlayerStart) == true;
             bool treasure = zone.Layout?.Contains("treasure", StringComparison.OrdinalIgnoreCase) == true;
             bool super = (profile.UsesRoutePlanning && zone.Layout == "zone_layout_center")
                 || (zone.GuardedContentPool ?? []).Any(pool => pool.Contains("_t4", StringComparison.OrdinalIgnoreCase) || pool.Contains("_t5", StringComparison.OrdinalIgnoreCase));
@@ -267,7 +268,7 @@ public static class GenerationProfileApplier
         var result = new Dictionary<string, int>(StringComparer.Ordinal);
         var queue = new Queue<string>();
         foreach (var zone in variant.Zones ?? [])
-            if (zone.MainObjects?.Any(o => o.Type == "Spawn" && Array.IndexOf(KnownValues.SpawnPlayers, o.Spawn) >= 0) == true)
+            if (zone.MainObjects?.Any(KnownValues.IsPlayerStart) == true)
             { result[zone.Name] = 0; queue.Enqueue(zone.Name); }
         while (queue.Count > 0)
         {
@@ -279,7 +280,7 @@ public static class GenerationProfileApplier
 
     private static void EqualizeStarts(Variant variant)
     {
-        var starts = (variant.Zones ?? []).Where(z => z.MainObjects?.Any(o => o.Type == "Spawn" && Array.IndexOf(KnownValues.SpawnPlayers, o.Spawn) >= 0) == true).ToList();
+        var starts = (variant.Zones ?? []).Where(z => z.MainObjects?.Any(KnownValues.IsPlayerStart) == true).ToList();
         if (starts.Count == 0) return;
         Zone baseline = starts[0];
         foreach (var zone in starts.Skip(1))
@@ -297,7 +298,8 @@ public static class GenerationProfileApplier
         int largest = alliance.Groups.Max(g => g.Players.Count);
         foreach (var group in alliance.Groups.Where(g => g.Players.Count < largest))
             foreach (var zone in variant.Zones ?? [])
-                if (zone.MainObjects?.Any(o => o.Spawn is { } spawn && group.Players.Any(p => spawn == $"Player{p}")) == true) ScaleEconomy(zone, multiplier);
+                if (zone.MainObjects?.Any(o => KnownValues.IsPlayerStart(o) && group.Players.Any(p => o.Spawn == $"Player{p}")) == true)
+                    ScaleEconomy(zone, multiplier);
     }
 
     private static void ScaleEconomy(Zone zone, double multiplier)
@@ -354,7 +356,7 @@ public static class GenerationProfileApplier
     {
         var profile = settings.ProfileOptions;
         var zones = variant.Zones ?? [];
-        var neutral = zones.Where(z => z.MainObjects?.Any(o => o.Spawn is { } spawn && Array.IndexOf(KnownValues.SpawnPlayers, spawn) >= 0) != true).ToList();
+        var neutral = zones.Where(z => z.MainObjects?.Any(KnownValues.IsPlayerStart) != true).ToList();
         int maximum = profile.MaximumTownsPerZone ?? Math.Max(1, profile.NeutralTownCount ?? neutral.Select(z => z.MainObjects?.Count(o => o.Type == "City") ?? 0).DefaultIfEmpty(0).Max());
         if (profile.UsesRoutePlanning) maximum = Math.Min(8, maximum);
         int desired = profile.NeutralTownCount ?? neutral.Sum(z => Math.Min(maximum, z.MainObjects?.Count(o => o.Type == "City") ?? 0));

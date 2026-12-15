@@ -15,7 +15,8 @@ public static class TeamLayoutBuilder
         if (settings.ProfileOptions.Alliances.Layout == AllianceLayout.ExistingTopology && settings.ProfileOptions.Symmetry == MapSymmetry.Teams)
             throw new ArgumentException("Mirrored team territories require Team Regions, Team Lanes or Team Arena. Existing topology preserves the authored graph and cannot guarantee mirrored roles.");
         var zones = variant.Zones ?? throw new InvalidOperationException("Team layouts need generated zones.");
-        var starts = plan.Slots.ToDictionary(s => s.Player, s => zones.Single(z => z.MainObjects?.Any(o => o.Spawn == $"Player{s.Player}") == true));
+        var starts = plan.Slots.ToDictionary(s => s.Player, s => zones.Single(z =>
+            z.MainObjects?.Any(o => KnownValues.IsPlayerStart(o) && o.Spawn == $"Player{s.Player}") == true));
         var startsByName = starts.ToDictionary(p => p.Value.Name, p => $"Player{p.Key}", StringComparer.Ordinal);
         var oldConnections = variant.Connections ?? [];
         var neutral = zones.Where(z => !startsByName.ContainsKey(z.Name)).ToList();

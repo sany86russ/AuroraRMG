@@ -111,7 +111,7 @@ namespace Olden_Era___Template_Editor.Services.Analysis
         private static ZoneRole ClassifyRole(Zone z)
         {
             List<MainObject> objs = z.MainObjects ?? [];
-            if (objs.Any(o => o is { Type: "Spawn" } && Array.IndexOf(KnownValues.SpawnPlayers, o.Spawn) >= 0)) return ZoneRole.Player;
+            if (objs.Any(KnownValues.IsPlayerStart)) return ZoneRole.Player;
             if (objs.Any(IsNeutralTown)) return ZoneRole.NeutralCastle;
             if (z.Layout is string layout && layout.Contains("center", StringComparison.OrdinalIgnoreCase))
                 return ZoneRole.Hub;
