@@ -1,7 +1,7 @@
 {
   "name": "Aurora 2v2v2 TeamArena",
   "gameMode": "Classic",
-  "description": "Игроки: 6; альянсы: 2v2v2. Размер: 224 × 224. Победа: Стандартные условия. Герои: 4–10. Богатство: Обычная; опасность карты: Обычная; темп: Обычный. Seed: 000006C1; профиль: olden-era-0.82.10; алгоритм: aurora-generator-2.",
+  "description": "Игроки: 6; альянсы: 2v2v2. Размер: 240 × 240. Победа: Стандартные условия. Герои: 4–10. Богатство: Обычная; опасность карты: Обычная; темп: Обычный. Seed: 000006C1; профиль: olden-era-0.82.10; алгоритм: aurora-generator-3.",
   "displayWinCondition": "win_condition_1",
   "spawnInfos": [
     {
@@ -41,7 +41,7 @@
       {
         "type": "text",
         "p": [
-          "Игроки: 6; альянсы: 2v2v2. Размер: 224 × 224. Победа: Стандартные условия. Герои: 4–10. Богатство: Обычная; опасность карты: Обычная; темп: Обычный. Seed: 000006C1; профиль: olden-era-0.82.10; алгоритм: aurora-generator-2."
+          "Игроки: 6; альянсы: 2v2v2. Размер: 240 × 240. Победа: Стандартные условия. Герои: 4–10. Богатство: Обычная; опасность карты: Обычная; темп: Обычный. Seed: 000006C1; профиль: olden-era-0.82.10; алгоритм: aurora-generator-3."
         ]
       },
       {
@@ -64,8 +64,8 @@
       }
     ]
   },
-  "sizeX": 224,
-  "sizeZ": 224,
+  "sizeX": 240,
+  "sizeZ": 240,
   "gameRules": {
     "heroCountMin": 3,
     "heroCountMax": 10,
@@ -130,7 +130,7 @@
           "guardReactionDistribution": [
             0,
             10,
-            10,
+            20,
             10,
             10,
             0
@@ -164,12 +164,12 @@
             "content_pool_general_resources_start_zone_medium"
           ],
           "mandatoryContent": [],
-          "guardedContentValue": 197989,
-          "guardedContentValuePerArea": 1949,
-          "unguardedContentValue": 32998,
-          "unguardedContentValuePerArea": 487,
-          "resourcesValue": 26398,
-          "resourcesValuePerArea": 243,
+          "guardedContentValue": 206474,
+          "guardedContentValuePerArea": 1991,
+          "unguardedContentValue": 34412,
+          "unguardedContentValuePerArea": 497,
+          "resourcesValue": 55059,
+          "resourcesValuePerArea": 497,
           "mainObjects": [
             {
               "type": "City",
@@ -320,12 +320,12 @@
             "content_limits_side_4_6",
             "content_limits_side_5_6"
           ],
-          "guardedContentValue": 131993,
-          "guardedContentValuePerArea": 1624,
-          "unguardedContentValue": 32998,
-          "unguardedContentValuePerArea": 324,
-          "resourcesValue": 26398,
-          "resourcesValuePerArea": 243,
+          "guardedContentValue": 137649,
+          "guardedContentValuePerArea": 1659,
+          "unguardedContentValue": 34412,
+          "unguardedContentValuePerArea": 331,
+          "resourcesValue": 55059,
+          "resourcesValuePerArea": 497,
           "mainObjects": [
             {
               "type": "Spawn",
@@ -420,7 +420,7 @@
           "guardReactionDistribution": [
             0,
             10,
-            10,
+            20,
             10,
             10,
             0
@@ -454,12 +454,12 @@
             "content_pool_general_resources_start_zone_medium"
           ],
           "mandatoryContent": [],
-          "guardedContentValue": 197989,
-          "guardedContentValuePerArea": 1949,
-          "unguardedContentValue": 32998,
-          "unguardedContentValuePerArea": 487,
-          "resourcesValue": 26398,
-          "resourcesValuePerArea": 243,
+          "guardedContentValue": 206474,
+          "guardedContentValuePerArea": 1991,
+          "unguardedContentValue": 34412,
+          "unguardedContentValuePerArea": 497,
+          "resourcesValue": 55059,
+          "resourcesValuePerArea": 497,
           "mainObjects": [
             {
               "type": "City",
@@ -557,7 +557,7 @@
           "guardReactionDistribution": [
             0,
             10,
-            10,
+            20,
             10,
             10,
             0
@@ -591,12 +591,12 @@
             "content_pool_general_resources_start_zone_medium"
           ],
           "mandatoryContent": [],
-          "guardedContentValue": 197989,
-          "guardedContentValuePerArea": 1949,
-          "unguardedContentValue": 32998,
-          "unguardedContentValuePerArea": 487,
-          "resourcesValue": 26398,
-          "resourcesValuePerArea": 243,
+          "guardedContentValue": 206474,
+          "guardedContentValuePerArea": 1991,
+          "unguardedContentValue": 34412,
+          "unguardedContentValuePerArea": 497,
+          "resourcesValue": 55059,
+          "resourcesValuePerArea": 497,
           "mainObjects": [
             {
               "type": "City",
@@ -747,12 +747,12 @@
             "content_limits_side_4_6",
             "content_limits_side_5_6"
           ],
-          "guardedContentValue": 131993,
-          "guardedContentValuePerArea": 1624,
-          "unguardedContentValue": 32998,
-          "unguardedContentValuePerArea": 324,
-          "resourcesValue": 26398,
-          "resourcesValuePerArea": 243,
+          "guardedContentValue": 137649,
+          "guardedContentValuePerArea": 1659,
+          "unguardedContentValue": 34412,
+          "unguardedContentValuePerArea": 331,
+          "resourcesValue": 55059,
+          "resourcesValuePerArea": 497,
           "mainObjects": [
             {
               "type": "Spawn",
@@ -900,12 +900,12 @@
             "content_limits_side_4_6",
             "content_limits_side_5_6"
           ],
-          "guardedContentValue": 182150,
-          "guardedContentValuePerArea": 1868,
-          "unguardedContentValue": 28840,
-          "unguardedContentValuePerArea": 279,
-          "resourcesValue": 20871,
-          "resourcesValuePerArea": 195,
+          "guardedContentValue": 189956,
+          "guardedContentValuePerArea": 1908,
+          "unguardedContentValue": 30076,
+          "unguardedContentValuePerArea": 285,
+          "resourcesValue": 43531,
+          "resourcesValuePerArea": 400,
           "mainObjects": [
             {
               "type": "City",
@@ -1055,12 +1055,12 @@
             "content_limits_side_4_6",
             "content_limits_side_5_6"
           ],
-          "guardedContentValue": 182150,
-          "guardedContentValuePerArea": 1868,
-          "unguardedContentValue": 28840,
-          "unguardedContentValuePerArea": 279,
-          "resourcesValue": 20871,
-          "resourcesValuePerArea": 195,
+          "guardedContentValue": 189956,
+          "guardedContentValuePerArea": 1908,
+          "unguardedContentValue": 30076,
+          "unguardedContentValuePerArea": 285,
+          "resourcesValue": 43531,
+          "resourcesValuePerArea": 400,
           "mainObjects": [
             {
               "type": "City",
@@ -1210,12 +1210,12 @@
             "content_limits_side_4_6",
             "content_limits_side_5_6"
           ],
-          "guardedContentValue": 131993,
-          "guardedContentValuePerArea": 1624,
-          "unguardedContentValue": 32998,
-          "unguardedContentValuePerArea": 324,
-          "resourcesValue": 26398,
-          "resourcesValuePerArea": 243,
+          "guardedContentValue": 137649,
+          "guardedContentValuePerArea": 1659,
+          "unguardedContentValue": 34412,
+          "unguardedContentValuePerArea": 331,
+          "resourcesValue": 55059,
+          "resourcesValuePerArea": 497,
           "mainObjects": [
             {
               "type": "Spawn",
@@ -1363,12 +1363,12 @@
             "content_limits_side_4_6",
             "content_limits_side_5_6"
           ],
-          "guardedContentValue": 182150,
-          "guardedContentValuePerArea": 1868,
-          "unguardedContentValue": 28840,
-          "unguardedContentValuePerArea": 279,
-          "resourcesValue": 20871,
-          "resourcesValuePerArea": 195,
+          "guardedContentValue": 189956,
+          "guardedContentValuePerArea": 1908,
+          "unguardedContentValue": 30076,
+          "unguardedContentValuePerArea": 285,
+          "resourcesValue": 43531,
+          "resourcesValuePerArea": 400,
           "mainObjects": [
             {
               "type": "City",
@@ -1518,12 +1518,12 @@
             "content_limits_side_4_6",
             "content_limits_side_5_6"
           ],
-          "guardedContentValue": 205908,
-          "guardedContentValuePerArea": 2111,
-          "unguardedContentValue": 32601,
-          "unguardedContentValuePerArea": 316,
-          "resourcesValue": 23594,
-          "resourcesValuePerArea": 221,
+          "guardedContentValue": 214733,
+          "guardedContentValuePerArea": 2157,
+          "unguardedContentValue": 33999,
+          "unguardedContentValuePerArea": 322,
+          "resourcesValue": 49209,
+          "resourcesValuePerArea": 452,
           "mainObjects": [
             {
               "type": "City",
@@ -1673,12 +1673,12 @@
             "content_limits_side_4_6",
             "content_limits_side_5_6"
           ],
-          "guardedContentValue": 131993,
-          "guardedContentValuePerArea": 1624,
-          "unguardedContentValue": 32998,
-          "unguardedContentValuePerArea": 324,
-          "resourcesValue": 26398,
-          "resourcesValuePerArea": 243,
+          "guardedContentValue": 137649,
+          "guardedContentValuePerArea": 1659,
+          "unguardedContentValue": 34412,
+          "unguardedContentValuePerArea": 331,
+          "resourcesValue": 55059,
+          "resourcesValuePerArea": 497,
           "mainObjects": [
             {
               "type": "Spawn",
@@ -1826,12 +1826,12 @@
             "content_limits_side_4_6",
             "content_limits_side_5_6"
           ],
-          "guardedContentValue": 205908,
-          "guardedContentValuePerArea": 2111,
-          "unguardedContentValue": 32601,
-          "unguardedContentValuePerArea": 316,
-          "resourcesValue": 23594,
-          "resourcesValuePerArea": 221,
+          "guardedContentValue": 214733,
+          "guardedContentValuePerArea": 2157,
+          "unguardedContentValue": 33999,
+          "unguardedContentValuePerArea": 322,
+          "resourcesValue": 49209,
+          "resourcesValuePerArea": 452,
           "mainObjects": [
             {
               "type": "City",
@@ -1981,12 +1981,12 @@
             "content_limits_side_4_6",
             "content_limits_side_5_6"
           ],
-          "guardedContentValue": 205908,
-          "guardedContentValuePerArea": 2111,
-          "unguardedContentValue": 32601,
-          "unguardedContentValuePerArea": 316,
-          "resourcesValue": 23594,
-          "resourcesValuePerArea": 221,
+          "guardedContentValue": 214733,
+          "guardedContentValuePerArea": 2157,
+          "unguardedContentValue": 33999,
+          "unguardedContentValuePerArea": 322,
+          "resourcesValue": 49209,
+          "resourcesValuePerArea": 452,
           "mainObjects": [
             {
               "type": "City",
@@ -2136,12 +2136,12 @@
             "content_limits_side_4_6",
             "content_limits_side_5_6"
           ],
-          "guardedContentValue": 131993,
-          "guardedContentValuePerArea": 1624,
-          "unguardedContentValue": 32998,
-          "unguardedContentValuePerArea": 324,
-          "resourcesValue": 26398,
-          "resourcesValuePerArea": 243,
+          "guardedContentValue": 137649,
+          "guardedContentValuePerArea": 1659,
+          "unguardedContentValue": 34412,
+          "unguardedContentValuePerArea": 331,
+          "resourcesValue": 55059,
+          "resourcesValuePerArea": 497,
           "mainObjects": [
             {
               "type": "Spawn",
@@ -2289,12 +2289,12 @@
             "content_limits_side_4_6",
             "content_limits_side_5_6"
           ],
-          "guardedContentValue": 229667,
-          "guardedContentValuePerArea": 2355,
-          "unguardedContentValue": 36363,
-          "unguardedContentValuePerArea": 352,
-          "resourcesValue": 26316,
-          "resourcesValuePerArea": 246,
+          "guardedContentValue": 239510,
+          "guardedContentValuePerArea": 2406,
+          "unguardedContentValue": 37922,
+          "unguardedContentValuePerArea": 360,
+          "resourcesValue": 54887,
+          "resourcesValuePerArea": 505,
           "mainObjects": [
             {
               "type": "City",
@@ -2444,12 +2444,12 @@
             "content_limits_side_4_6",
             "content_limits_side_5_6"
           ],
-          "guardedContentValue": 229667,
-          "guardedContentValuePerArea": 2355,
-          "unguardedContentValue": 36363,
-          "unguardedContentValuePerArea": 352,
-          "resourcesValue": 26316,
-          "resourcesValuePerArea": 246,
+          "guardedContentValue": 239510,
+          "guardedContentValuePerArea": 2406,
+          "unguardedContentValue": 37922,
+          "unguardedContentValuePerArea": 360,
+          "resourcesValue": 54887,
+          "resourcesValuePerArea": 505,
           "mainObjects": [
             {
               "type": "City",
@@ -2599,12 +2599,12 @@
             "content_limits_side_4_6",
             "content_limits_side_5_6"
           ],
-          "guardedContentValue": 131993,
-          "guardedContentValuePerArea": 1624,
-          "unguardedContentValue": 32998,
-          "unguardedContentValuePerArea": 324,
-          "resourcesValue": 26398,
-          "resourcesValuePerArea": 243,
+          "guardedContentValue": 137649,
+          "guardedContentValuePerArea": 1659,
+          "unguardedContentValue": 34412,
+          "unguardedContentValuePerArea": 331,
+          "resourcesValue": 55059,
+          "resourcesValuePerArea": 497,
           "mainObjects": [
             {
               "type": "Spawn",
@@ -2752,12 +2752,12 @@
             "content_limits_side_4_6",
             "content_limits_side_5_6"
           ],
-          "guardedContentValue": 229667,
-          "guardedContentValuePerArea": 2355,
-          "unguardedContentValue": 36363,
-          "unguardedContentValuePerArea": 352,
-          "resourcesValue": 26316,
-          "resourcesValuePerArea": 246,
+          "guardedContentValue": 239510,
+          "guardedContentValuePerArea": 2406,
+          "unguardedContentValue": 37922,
+          "unguardedContentValuePerArea": 360,
+          "resourcesValue": 54887,
+          "resourcesValuePerArea": 505,
           "mainObjects": [
             {
               "type": "City",
@@ -2907,12 +2907,12 @@
             "content_limits_side_4_6",
             "content_limits_side_5_6"
           ],
-          "guardedContentValue": 229667,
-          "guardedContentValuePerArea": 2355,
-          "unguardedContentValue": 36363,
-          "unguardedContentValuePerArea": 352,
-          "resourcesValue": 26316,
-          "resourcesValuePerArea": 246,
+          "guardedContentValue": 239510,
+          "guardedContentValuePerArea": 2406,
+          "unguardedContentValue": 37922,
+          "unguardedContentValuePerArea": 360,
+          "resourcesValue": 54887,
+          "resourcesValuePerArea": 505,
           "mainObjects": [
             {
               "type": "City",
