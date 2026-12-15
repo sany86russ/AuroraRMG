@@ -5,6 +5,25 @@ namespace Olden_Era___Template_Editor.Tests;
 
 public class TemplatePreviewLayoutTests
 {
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(12)]
+    public void SharedWebDrawsNeutralRingInsidePrivatePathsAndStartZones(int ringSize)
+    {
+        var s = new GeneratorSettings { PlayerCount = 4, Seed = 42, Topology = MapTopology.SharedWeb,
+            MinNeutralZonesBetweenPlayers = 4, ZoneCfg = new() { NeutralZoneCount = 8 + ringSize },
+            ProfileOptions = GenerationProfileOptions.CurrentDefaults() };
+        var template = TemplateGenerator.Generate(s);
+        var variant = Assert.Single(template.Variants!);
+        var points = TemplatePreviewPngWriter.ComputeLayout(template, MapTopology.SharedWeb);
+        Assert.Equal(12 + ringSize, points.Values.Distinct().Count());
+        double Radius(string name) => (points[name] - new System.Windows.Point(350, 350)).Length;
+        Assert.All(variant.Connections!.Where(c => c.Name!.StartsWith("Approach-") || c.Name!.StartsWith("Web-")),
+            c => Assert.True(Radius(c.From) > Radius(c.To)));
+        Assert.Equal(ringSize == 1 ? 0 : ringSize == 2 ? 1 : ringSize, variant.Connections!.Count(c => c.Name!.StartsWith("NRing-")));
+    }
+
     [Fact]
     public void RichnessDoesNotRecolorAllNeutralsAsOneTier()
     {

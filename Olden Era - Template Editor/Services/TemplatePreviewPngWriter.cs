@@ -251,7 +251,8 @@ namespace Olden_Era___Template_Editor.Services
 
         private static Dictionary<string, Point> LayoutZones(List<Zone> zones, List<Connection> connections, MapTopology topology)
         {
-            if (connections.Any(c => c.Name?.StartsWith("Alliance-", StringComparison.Ordinal) == true)
+            if (connections.Any(c => c.Name?.StartsWith("Alliance-", StringComparison.Ordinal) == true
+                    || c.Name?.StartsWith("Web-", StringComparison.Ordinal) == true)
                 && zones.All(z => z.GeneratorPosition.HasValue))
             {
                 var placed = zones.ToDictionary(z => z.Name, z =>
@@ -2197,6 +2198,7 @@ namespace Olden_Era___Template_Editor.Services
             if (isHoldCity)
             {
                 DrawHoldCityIcon(dc, pt, drawRadius);
+                if (castles > 1) DrawCastleBadge(dc, pt, drawRadius, castles, GoldBorder);
             }
             else if (isSpawn)
             {
@@ -2409,7 +2411,7 @@ namespace Olden_Era___Template_Editor.Services
         {
             int count = 0;
             foreach (MainObject obj in zone.MainObjects ?? [])
-                if (obj.Type is "City" or "Spawn")
+                if (obj?.Type is "City" or "Spawn")
                     count++;
             return count;
         }

@@ -2289,8 +2289,10 @@ namespace Olden_Era___Template_Editor.Services
             int n = neutrals.Count;
 
             // Pre-compute neutral ring connection names.
-            var neutralRingConns = new string[n];
-            for (int i = 0; i < n; i++)
+            // Use one undirected crossing for two core zones, including their road endpoints.
+            int linkCount = tuning.Planned && n == 2 ? 1 : n;
+            var neutralRingConns = new string[linkCount];
+            for (int i = 0; i < linkCount; i++)
             {
                 int next = (i + 1) % n;
                 neutralRingConns[i] = $"NRing-{neutrals[i]}-{neutrals[next]}";
@@ -2319,8 +2321,8 @@ namespace Olden_Era___Template_Editor.Services
                 var neutralConns = new List<string>();
                 if (n > 1)
                 {
-                    neutralConns.Add(neutralRingConns[prev]);
-                    neutralConns.Add(neutralRingConns[i]);
+                    neutralConns.Add(neutralRingConns[prev % linkCount]);
+                    if (linkCount > 1) neutralConns.Add(neutralRingConns[i]);
                 }
 
                 neutralConns.AddRange(spokeConnsByNeutral[neutrals[i]]);
@@ -2362,7 +2364,7 @@ namespace Olden_Era___Template_Editor.Services
             // Neutral ring connections.
             if (n > 1)
             {
-                for (int i = 0; i < n; i++)
+                for (int i = 0; i < linkCount; i++)
                 {
                     int next = (i + 1) % n;
                     connections.Add(new Connection

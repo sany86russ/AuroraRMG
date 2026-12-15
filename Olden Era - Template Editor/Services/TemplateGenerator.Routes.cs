@@ -94,7 +94,34 @@ public static partial class TemplateGenerator
             city.GeneratorPosition = zones[index].GeneratorPosition;
             zones[index] = city;
         }
+        if (preserveRoutes && settings.Topology == MapTopology.SharedWeb)
+            PlaceSharedWeb(zones, players, neutrals, length);
         return variant;
+    }
+
+    // The shared-web builder emits the inner ring in traversal order, then starts. Private
+    // approaches are added later and occupy evenly spaced points along their player's spoke.
+    private static void PlaceSharedWeb(List<Zone> zones, List<string> players, List<NeutralZonePlan> neutrals, int length)
+    {
+        var index = zones.ToDictionary(z => z.Name, StringComparer.Ordinal);
+        int core = neutrals.Count - players.Count * length;
+        if (core < 1) return;
+        static (double, double) Point(double angle, double radius) =>
+            (.5 + radius * Math.Cos(angle), .5 + radius * Math.Sin(angle));
+        const double outer = .42;
+        double inner = core == 1 ? 0 : .22;
+        for (int i = 0; i < core; i++)
+            zones[i].GeneratorPosition = Point((i - .5) * Math.Tau / core - Math.PI / 2, inner);
+        for (int p = 0; p < players.Count; p++)
+        {
+            double angle = p * Math.Tau / players.Count - Math.PI / 2;
+            index[$"Spawn-{players[p]}"].GeneratorPosition = Point(angle, outer);
+            for (int level = 1; level <= length; level++)
+            {
+                string letter = neutrals[(level - 1) * players.Count + p].Letter;
+                index[$"Neutral-{letter}"].GeneratorPosition = Point(angle, outer - (outer - inner) * level / (length + 1));
+            }
+        }
     }
 
     private static string SelectHoldCity(Variant variant, List<string> players, List<NeutralZonePlan> neutrals)
