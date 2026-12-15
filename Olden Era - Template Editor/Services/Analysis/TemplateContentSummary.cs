@@ -94,7 +94,7 @@ namespace Olden_Era___Template_Editor.Services.Analysis
                 PlayerZones = infos.Count(i => i.Role == ZoneRole.Player),
                 CastleZones = infos.Count(i => i.Role == ZoneRole.NeutralCastle),
                 NeutralTowns = zones.Where(z => !string.IsNullOrWhiteSpace(z.Name) && ClassifyRole(z) != ZoneRole.Player)
-                    .Sum(z => z.MainObjects?.Count(o => o is { Type: "City", Owner: null or "" or "None" }) ?? 0),
+                    .Sum(z => z.MainObjects?.Count(IsNeutralTown) ?? 0),
                 PortalCount = portals,
                 NeutralZones = infos.Count(i => i.Role is ZoneRole.Neutral or ZoneRole.Hub),
                 ConnectionCount = connectionCount,
@@ -106,11 +106,13 @@ namespace Olden_Era___Template_Editor.Services.Analysis
             };
         }
 
+        internal static bool IsNeutralTown(MainObject? obj) => obj is { Type: "City", Owner: null or "" or "None" };
+
         private static ZoneRole ClassifyRole(Zone z)
         {
             List<MainObject> objs = z.MainObjects ?? [];
             if (objs.Any(o => o is { Type: "Spawn" } && Array.IndexOf(KnownValues.SpawnPlayers, o.Spawn) >= 0)) return ZoneRole.Player;
-            if (objs.Any(o => o is { Type: "City" })) return ZoneRole.NeutralCastle;
+            if (objs.Any(IsNeutralTown)) return ZoneRole.NeutralCastle;
             if (z.Layout is string layout && layout.Contains("center", StringComparison.OrdinalIgnoreCase))
                 return ZoneRole.Hub;
             return ZoneRole.Neutral;

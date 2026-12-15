@@ -4,6 +4,8 @@ public static partial class Strings
 {
     private static readonly (string Key, string Ru, string En)[] PatchWorkflowLabels =
     [
+        ("S.Bal.Find.GoalMissing", "Из части стартовых зон нет пути к цели удержания", "The hold objective is unreachable from one or more starts"),
+        ("S.Bal.Find.GoalUneven", "Пути к цели удержания заметно отличаются по длине или охране", "Routes to the hold objective differ substantially in distance or guards"),
         ("S.Patch.DiagnosticOmissions", "В диагностике {0} полей нативных схем заменены размером и SHA256. Исходные настройки сохраняют полный текст.", "In diagnostics, {0} native schema fields were replaced by byte counts and SHA256 fingerprints. Original settings retain their full text."),
         ("S.Patch.SlotLocked", "Закрепить", "Locked"),
         ("S.Patch.BalanceTreasure", "Охраняемое наполнение: минимум {0} переходов; минимальный бюджет охраны пути: {1}.", "Guarded content: minimum {0} hops; minimum path guard budget: {1}."),
