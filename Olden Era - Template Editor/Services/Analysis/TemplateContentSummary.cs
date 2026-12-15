@@ -31,6 +31,8 @@ namespace Olden_Era___Template_Editor.Services.Analysis
         public int NeutralZones { get; init; }
         /// <summary>Neutral castle zones (a City object, no player spawn).</summary>
         public int CastleZones { get; init; }
+        public int NeutralTowns { get; init; }
+        public int PortalCount { get; init; }
         public int ConnectionCount { get; init; }
         public long TotalTreasure { get; init; }
         public long TotalResources { get; init; }
@@ -49,8 +51,8 @@ namespace Olden_Era___Template_Editor.Services.Analysis
         public static ContentSummary Analyze(RmgTemplate? template)
         {
             Variant? variant = template?.Variants?.FirstOrDefault();
-            List<Zone> zones = variant?.Zones ?? [];
-            List<Connection> connections = variant?.Connections ?? [];
+            var zones = (variant?.Zones ?? []).OfType<Zone>().ToList();
+            var connections = (variant?.Connections ?? []).OfType<Connection>();
 
             var validNames = new HashSet<string>(
                 zones.Where(z => !string.IsNullOrWhiteSpace(z.Name)).Select(z => z.Name), StringComparer.Ordinal);
@@ -58,11 +60,14 @@ namespace Olden_Era___Template_Editor.Services.Analysis
             // Degree per zone (undirected, valid endpoints, no self-loops).
             var degree = new Dictionary<string, int>(StringComparer.Ordinal);
             int connectionCount = 0;
+            int portals = 0;
             foreach (Connection c in connections)
             {
+                if (!ConnectionRules.AllowsTravel(c) || c.ConnectionType == "GladiatorArena") continue;
                 if (string.IsNullOrEmpty(c.From) || string.IsNullOrEmpty(c.To) || c.From == c.To) continue;
                 if (!validNames.Contains(c.From) || !validNames.Contains(c.To)) continue;
                 connectionCount++;
+                if (c.ConnectionType == "Portal") portals++;
                 degree[c.From] = degree.GetValueOrDefault(c.From) + 1;
                 degree[c.To] = degree.GetValueOrDefault(c.To) + 1;
             }
@@ -88,6 +93,9 @@ namespace Olden_Era___Template_Editor.Services.Analysis
                 ZoneCount = infos.Count,
                 PlayerZones = infos.Count(i => i.Role == ZoneRole.Player),
                 CastleZones = infos.Count(i => i.Role == ZoneRole.NeutralCastle),
+                NeutralTowns = zones.Where(z => !string.IsNullOrWhiteSpace(z.Name) && ClassifyRole(z) != ZoneRole.Player)
+                    .Sum(z => z.MainObjects?.Count(o => o is { Type: "City", Owner: null or "" or "None" }) ?? 0),
+                PortalCount = portals,
                 NeutralZones = infos.Count(i => i.Role is ZoneRole.Neutral or ZoneRole.Hub),
                 ConnectionCount = connectionCount,
                 TotalTreasure = infos.Sum(i => (long)i.Treasure),
@@ -101,8 +109,8 @@ namespace Olden_Era___Template_Editor.Services.Analysis
         private static ZoneRole ClassifyRole(Zone z)
         {
             List<MainObject> objs = z.MainObjects ?? [];
-            if (objs.Any(o => string.Equals(o.Type, "Spawn", StringComparison.Ordinal))) return ZoneRole.Player;
-            if (objs.Any(o => string.Equals(o.Type, "City", StringComparison.Ordinal))) return ZoneRole.NeutralCastle;
+            if (objs.Any(o => o is { Type: "Spawn" } && Array.IndexOf(KnownValues.SpawnPlayers, o.Spawn) >= 0)) return ZoneRole.Player;
+            if (objs.Any(o => o is { Type: "City" })) return ZoneRole.NeutralCastle;
             if (z.Layout is string layout && layout.Contains("center", StringComparison.OrdinalIgnoreCase))
                 return ZoneRole.Hub;
             return ZoneRole.Neutral;

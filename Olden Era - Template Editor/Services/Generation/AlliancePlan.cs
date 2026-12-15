@@ -59,7 +59,7 @@ public sealed class AlliancePlan
                 else
                 {
                     var parts = preset.Split(['v', 'V', 'х', '×', '+'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                    if (parts.Length < 2 || parts.Any(p => !int.TryParse(p, out int size) || size < 1))
+                    if (parts.Length is < 2 or > 8 || parts.Any(p => !int.TryParse(p, out int size) || size is < 1 or > 8))
                         throw new ArgumentException("Team preset must be FFA, auto or a composition such as 1v7 or 2v2v2v2.");
                     sizes = parts.Select(int.Parse).ToArray();
                     if (sizes.Sum() != playerCount) throw new ArgumentException("Team composition must match the selected number of players.");

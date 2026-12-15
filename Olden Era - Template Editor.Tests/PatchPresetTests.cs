@@ -12,6 +12,15 @@ public class PatchPresetTests
         Assert.Equal(43, PatchPresets.Current.Count);
         Assert.All(Presets.All, p => Assert.Equal(GenerationProfileOptions.LegacyProfile, p.Settings.ProfileOptions.ProfileId));
         Assert.All(PatchPresets.Current, p => Assert.Equal(GenerationProfileOptions.CurrentProfile, p.Settings.ProfileOptions.ProfileId));
+        Assert.All(PatchPresets.Current.Concat(PatchPresets.Cooperative), p =>
+        {
+            Assert.True(p.Settings.ProfileOptions.UsesRoutePlanning);
+            Assert.Contains(p.Settings.MapSize, OldenEraTemplateEditor.Models.KnownValues.MapSizes);
+            Assert.InRange(p.Settings.HeroCountMax, p.Settings.HeroCountMin, 10);
+        });
+        Assert.Equal(184, Presets.All.Single(p => p.Settings.TemplateName == "PvE 1 vs 4").Settings.MapSize);
+        Assert.Equal(200, Presets.All.Single(p => p.Settings.TemplateName == "PvE 1 vs 6").Settings.MapSize);
+        Assert.Equal(12, Presets.All.Single(p => p.Settings.TemplateName == "1v1 Mega Rich").Settings.HeroCountMax);
         var changed = PatchPresets.Clone(PatchPresets.Current[0].Settings);
         changed.ProfileOptions.Alliances.Enabled = true;
         Assert.False(PatchPresets.Current[0].Settings.ProfileOptions.Alliances.Enabled);

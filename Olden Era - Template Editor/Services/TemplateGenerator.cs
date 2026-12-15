@@ -11,7 +11,7 @@ namespace Olden_Era___Template_Editor.Services
     /// Generates an RmgTemplate based on <see cref="GeneratorSettings"/>,
     /// using Jebus Cross Classic as a structural base.
     /// </summary>
-    public static class TemplateGenerator
+    public static partial class TemplateGenerator
     {
         // Each player zone gets 5 guard connections to the center (same as JCC).
         private const int ConnectionsPerZone = 1;
@@ -46,7 +46,7 @@ namespace Olden_Era___Template_Editor.Services
 
         internal static RmgTemplate Generate(GeneratorSettings settings, out MapTopology effectiveTopology)
         {
-            settings = GenerationProfileApplier.Prepare(settings);
+            settings = GenerationProfileApplier.Prepare(settings, out var teams);
             effectiveTopology = settings.Topology;
             _rng = settings.Seed.HasValue ? new Random(settings.Seed.Value) : new Random();
 
@@ -58,7 +58,8 @@ namespace Olden_Era___Template_Editor.Services
             // the best-candidate neutral zone now so every downstream builder can query it.
             bool useCityHold = settings.GameEndConditions.CityHold || settings.GameEndConditions.VictoryCondition == "win_condition_5";
             string? holdCityNeutralLetter = null;
-            if (useCityHold && settings.Topology != MapTopology.HubAndSpoke)
+            bool planned = settings.ProfileOptions.UsesRoutePlanning;
+            if (!planned && useCityHold && settings.Topology != MapTopology.HubAndSpoke)
             {
                 var adjacency = BuildTopologyAdjacency(settings, playerLetters, neutralZones);
                 holdCityNeutralLetter = PickHoldCityNeutralLetter(neutralZones, playerLetters, adjacency);
@@ -71,9 +72,14 @@ namespace Olden_Era___Template_Editor.Services
             var neutralLetters = neutralZones.Select(zone => zone.Letter).ToList();
 
             int totalZones = settings.PlayerCount + neutralCount;
+            if (planned)
+            {
+                totalZones = RoutePlan.TeamZoneCount(settings, teams, totalZones + RoutePlan.HubCount(settings));
+                if (totalZones > ZoneLetters.Length) throw new ArgumentException("The selected team layout needs more than 48 zones.");
+            }
             var tuning = new GenerationTuning(
                 ComputeContentScale(settings.MapSize, totalZones),
-                settings.ZoneCfg.ResourceDensityPercent / 200.0,
+                settings.ZoneCfg.ResourceDensityPercent / (planned ? 100.0 : 200.0),
                 settings.ZoneCfg.StructureDensityPercent / 100.0,
                 settings.ZoneCfg.NeutralStackStrengthPercent / 100.0,
                 settings.ZoneCfg.BorderGuardStrengthPercent / 100.0,
@@ -85,7 +91,7 @@ namespace Olden_Era___Template_Editor.Services
                 WaterWidthFor(settings.WaterLevel),
                 Biomes.WaterType(settings.Terrain),
                 settings.MatchSpawnTerrainToFaction,
-                settings.NeutralCastleFaction);
+                settings.NeutralCastleFaction, planned);
 
             string effectiveVictoryCondition = settings.GameEndConditions.VictoryCondition;
 
@@ -100,7 +106,8 @@ namespace Olden_Era___Template_Editor.Services
                 GameRules = BuildGameRules(settings, effectiveVictoryCondition),
                 ValueOverrides = ValueOverrideText.Parse(settings.ValueOverridesText),
                 GlobalBans = BuildGlobalBans(settings),
-                Variants = [BuildVariant(settings, playerLetters, neutralZones, tuning, holdCityNeutralLetter, useCityHold && settings.Topology == MapTopology.HubAndSpoke)],
+                Variants = [planned ? BuildPlannedVariant(settings, playerLetters, neutralZones, tuning, useCityHold, teams)
+                    : BuildVariant(settings, playerLetters, neutralZones, tuning, holdCityNeutralLetter, useCityHold && settings.Topology == MapTopology.HubAndSpoke)],
                 ZoneLayouts = BuildZoneLayouts(settings),
                 MandatoryContent = BuildAllMandatoryContent(playerLetters, neutralZones, settings),
                 ContentCountLimits = ZoneContentManager.BuildAllContentCountLimits(settings),
@@ -108,7 +115,7 @@ namespace Olden_Era___Template_Editor.Services
                 ContentLists = []
             };
 
-            GenerationProfileApplier.Apply(template, settings);
+            GenerationProfileApplier.Apply(template, settings, teams);
             if (UsesChampionSpire(settings) && template.GameRules?.WinConditions is { } win
                 && (win.GladiatorArena == true || win.Tournament == true))
             {
@@ -195,7 +202,7 @@ namespace Olden_Era___Template_Editor.Services
 
             void Add(int requestedCount, NeutralZoneQuality quality, int castleCount)
             {
-                int count = Math.Clamp(requestedCount, 0, 30);
+                int count = Math.Clamp(requestedCount, 0, settings.ProfileOptions.UsesRoutePlanning ? maxNeutralZones : 30);
                 for (int i = 0; i < count && plans.Count < maxNeutralZones; i++)
                 {
                     string letter = ZoneLetters[settings.PlayerCount + plans.Count];
@@ -214,7 +221,7 @@ namespace Olden_Era___Template_Editor.Services
             if (plans.Count == 0 && !settings.ZoneCfg.Advanced.Enabled && settings.ZoneCfg.NeutralZoneCount > 0)
                 Add(settings.ZoneCfg.NeutralZoneCount, NeutralZoneQuality.Medium, Math.Clamp(settings.ZoneCfg.NeutralZoneCastles, 0, 4));
 
-            if (settings.Topology == MapTopology.SharedWeb && plans.Count == 0 && maxNeutralZones > 0)
+            if (!settings.ProfileOptions.UsesRoutePlanning && settings.Topology == MapTopology.SharedWeb && plans.Count == 0 && maxNeutralZones > 0)
             {
                 string letter = ZoneLetters[settings.PlayerCount];
                 int castleCount = Math.Clamp(settings.ZoneCfg.NeutralZoneCastles, 0, 4);
@@ -560,7 +567,8 @@ namespace Olden_Era___Template_Editor.Services
             int WaterWidth,
             string WaterType,
             bool MatchSpawnTerrainToFaction,
-            string? NeutralCastleFaction);
+            string? NeutralCastleFaction,
+            bool Planned);
 
         /// <summary>Maps a <see cref="WaterLevel"/> to the engine's <c>border.waterWidth</c>.</summary>
         private static int WaterWidthFor(WaterLevel level) => level switch
@@ -580,8 +588,13 @@ namespace Olden_Era___Template_Editor.Services
                 ? new EncounterHolesSettings { AffectedEncounters = 0.66, TwoHoleEncounters = 0.66 }
                 : null;
 
-        private static int ScaleValue(double value, double multiplier) =>
-            Math.Max(0, (int)(value * multiplier));
+        private static int ScaleValue(double value, double multiplier)
+        {
+            double scaled = value * multiplier;
+            if (!double.IsFinite(scaled) || scaled > int.MaxValue || scaled < 0)
+                throw new ArgumentOutOfRangeException(nameof(multiplier), "Content or guard budget is outside the supported integer range.");
+            return (int)scaled;
+        }
 
         private static int ScaleStructureValue(double value, GenerationTuning tuning) =>
             ScaleValue(value, tuning.StructureDensityMultiplier);
@@ -685,7 +698,7 @@ namespace Olden_Era___Template_Editor.Services
         {
             int min = settings.MinNeutralZonesBetweenPlayers;
             if (min <= 0) return true;
-            if (settings.RandomPortals) return false;
+            if (settings.RandomPortals && !settings.ProfileOptions.UsesRoutePlanning) return false;
 
             return settings.Topology switch
             {
@@ -2563,7 +2576,7 @@ namespace Olden_Era___Template_Editor.Services
             Size = size,
             Layout = CenterLayoutName,
             GuardCutoffValue = 2000,
-            GuardRandomization = 0.05,
+            GuardRandomization = tuning.Planned ? tuning.GuardRandomization : DefaultGuardRandomization,
             GuardMultiplier = ScaleGuardMultiplier(1.5, tuning),
             GuardWeeklyIncrement = 0.20,
             GuardReactionDistribution = GuardReaction.Distribution(GuardRole.NeutralDangerous, tuning.Aggression),
@@ -2600,7 +2613,8 @@ namespace Olden_Era___Template_Editor.Services
         private static void EnsurePlayerZonesConnected(
             List<string> playerLetters, List<Zone> zones, List<Connection> connections, GenerationTuning tuning)
         {
-            if (playerLetters.Count < 2) return;
+            // Planned maps check actual traversable edges in MakeVariant, even when roads are off.
+            if (tuning.Planned || playerLetters.Count < 2) return;
 
             // Collect the set of connection names already present in the connection list.
             var connNames = connections.Select(c => c.Name).Where(n => n != null).ToHashSet();
@@ -2974,7 +2988,8 @@ namespace Olden_Era___Template_Editor.Services
 
             // Merge every other component into the biggest one; prefer neutral endpoints so that an
             // "isolated starts" map keeps its player zones apart whenever a neutral can carry the link.
-            var ordered = components.OrderByDescending(c => c.Count).ToList();
+            var ordered = components.OrderByDescending(c => tuning.Planned && c.Any(i => !IsPlayerZone(i)))
+                .ThenByDescending(c => c.Count).ToList();
             var main = ordered[0];
             var usedNames = new HashSet<string>(connections.Select(c => c.Name!), StringComparer.Ordinal);
 
@@ -3156,6 +3171,7 @@ namespace Olden_Era___Template_Editor.Services
             return new Zone
             {
                 Name = $"Neutral-{letter}",
+                GeneratorQuality = plan.Quality,
                 Size = NormalizeZoneSize(zoneSize),
                 Layout = profile.Layout,
                 GuardCutoffValue = 2000,

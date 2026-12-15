@@ -31,6 +31,10 @@ namespace OldenEraTemplateEditor.Models
         [JsonIgnore]
         public int? GeneratorBranchDepth { get; set; }
 
+        /// <summary>Original neutral tier, independent of the map-wide content pool selection.</summary>
+        [JsonIgnore]
+        internal Olden_Era___Template_Editor.Models.NeutralZoneQuality? GeneratorQuality { get; set; }
+
         [JsonPropertyName("size")]
         public double? Size { get; set; }
 

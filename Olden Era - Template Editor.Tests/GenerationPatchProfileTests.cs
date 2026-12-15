@@ -300,11 +300,16 @@ public class GenerationPatchProfileTests
     public void ExistingTopologyDoesNotSilentlyViolateAnExplicitEnemyBufferDepth()
     {
         var settings = Settings(4);
+        settings.ProfileOptions.AlgorithmVersion = GenerationProfileOptions.PreviousAlgorithm;
         settings.NoDirectPlayerConnections = true;
         settings.MinNeutralZonesBetweenPlayers = 3;
         settings.ProfileOptions.Alliances = new() { Enabled = true, Preset = "2v2", Layout = AllianceLayout.ExistingTopology };
         var error = Assert.Throws<ArgumentException>(() => TemplateGenerator.Generate(settings));
         Assert.Contains("guarantee", error.Message);
+        settings.ProfileOptions.AlgorithmVersion = GenerationProfileOptions.CurrentAlgorithm;
+        var planned = TemplateGenerator.Generate(settings);
+        Assert.All(TemplateBalanceReport.Analyze(planned).Players, p => Assert.True(p.NearestOpponentHops >= 4));
+        AssertNoErrors(planned);
         settings.ProfileOptions.Alliances.Layout = AllianceLayout.TeamRegions;
         var generated = TemplateGenerator.Generate(settings);
         Assert.All(TemplateBalanceReport.Analyze(generated).Players, p => Assert.True(p.NearestOpponentHops >= 4));
@@ -528,6 +533,7 @@ public class GenerationPatchProfileTests
     public void PreparedTempoCopiesBonusInputsAndUsesProfileSeedWithoutMutatingSource(MapTempo tempo)
     {
         var settings = Settings(); settings.Seed = null;
+        settings.ProfileOptions.AlgorithmVersion = GenerationProfileOptions.PreviousAlgorithm;
         settings.Topology = MapTopology.Lanes;
         settings.ProfileOptions.TemplateSeed = 361; settings.ProfileOptions.Tempo = tempo;
         settings.RandomPortals = true;

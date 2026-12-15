@@ -41,6 +41,7 @@ namespace Olden_Era___Template_Editor.Models
 
     public class AdvancedSettings
     {
+        internal AdvancedSettings Copy() => (AdvancedSettings)MemberwiseClone();
         public bool Enabled { get; set; } = false;
         public int NeutralLowNoCastleCount { get; set; } = 0;
         public int NeutralLowCastleCount { get; set; } = 0;
@@ -54,6 +55,12 @@ namespace Olden_Era___Template_Editor.Models
     }
     public class ZoneConfiguration
     {
+        internal ZoneConfiguration CopyForPlanning()
+        {
+            var copy = (ZoneConfiguration)MemberwiseClone();
+            copy.Advanced = Advanced.Copy();
+            return copy;
+        }
         public int NeutralZoneCount { get; set; } = 0;
         public int PlayerZoneCastles { get; set; } = 1;
         public int NeutralZoneCastles { get; set; } = 1;
@@ -68,6 +75,16 @@ namespace Olden_Era___Template_Editor.Models
 
     public class GeneratorSettings
     {
+        // Planning may change counts, spacing, seed and portal flags. All other inputs are read-only.
+        // Do not serialize arbitrary content to copy those fields: extension JSON must stay intact.
+        internal GeneratorSettings CopyForPlanning()
+        {
+            var copy = (GeneratorSettings)MemberwiseClone();
+            copy.ZoneCfg = ZoneCfg.CopyForPlanning();
+            copy.Seed ??= ProfileOptions.TemplateSeed;
+            return copy;
+        }
+
         [System.Text.Json.Serialization.JsonExtensionData]
         public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
         public GenerationProfileOptions ProfileOptions { get; set; } = new();

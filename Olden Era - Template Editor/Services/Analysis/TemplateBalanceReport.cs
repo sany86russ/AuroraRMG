@@ -93,14 +93,11 @@ namespace Olden_Era___Template_Editor.Services.Analysis
 
             var adj = new Dictionary<string, List<string>>(StringComparer.Ordinal);
             foreach (string name in zoneByName.Keys) adj[name] = [];
-            var travelConnections = connections.Where(c => ConnectionRules.AllowsTravel(c)
+            var travelConnections = connections.Where(c => ConnectionRules.AllowsTravel(c) && c.ConnectionType != "GladiatorArena"
                 && !string.IsNullOrEmpty(c.From) && !string.IsNullOrEmpty(c.To) && c.From != c.To
                 && adj.ContainsKey(c.From) && adj.ContainsKey(c.To)).ToArray();
             foreach (Connection c in travelConnections)
             {
-                if (!ConnectionRules.AllowsTravel(c)) continue;
-                if (string.IsNullOrEmpty(c.From) || string.IsNullOrEmpty(c.To) || c.From == c.To) continue;
-                if (!adj.ContainsKey(c.From) || !adj.ContainsKey(c.To)) continue;
                 adj[c.From].Add(c.To);
                 adj[c.To].Add(c.From);
             }
@@ -120,7 +117,7 @@ namespace Olden_Era___Template_Editor.Services.Analysis
                 return new BalanceReport { Applicable = false, Score = 100, EconomyComparisonAvailable = !hasAreaCoefficients, Players = [], Portals = portals, Findings = [] };
 
             var playerZoneNames = new HashSet<string>(playerZones.Select(p => p.ZoneName), StringComparer.Ordinal);
-            var assignments = (template?.SpawnInfos ?? []).Where(s => s is not null)
+            var assignments = (template?.SpawnInfos ?? []).Where(s => s is not null && !string.IsNullOrEmpty(s.Spawn))
                 .GroupBy(s => s.Spawn, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
             string TeamFor(string spawn) => assignments.TryGetValue(spawn, out var assignment) && assignment.AllianceIndex is > 0
                 ? $"team{assignment.AllianceIndex}" : spawn;

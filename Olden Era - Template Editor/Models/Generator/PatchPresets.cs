@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Olden_Era___Template_Editor.Services;
+using OldenEraTemplateEditor.Models;
 
 namespace Olden_Era___Template_Editor.Models;
 
@@ -12,6 +13,10 @@ public static class PatchPresets
     {
         var settings = Clone(preset.Settings);
         settings.ProfileOptions = GenerationProfileOptions.CurrentDefaults();
+        // Keep the 184/200 PvE sizes and 12-hero sandbox available in the original legacy set.
+        // Current presets must reopen without silently changing a size or exceeding Quick Start.
+        settings.MapSize = KnownValues.MapSizes.First(size => size >= settings.MapSize);
+        settings.HeroCountMax = Math.Min(10, settings.HeroCountMax);
         // Keep the established topology/pacing while modernizing the confirmed format and metadata.
         settings.ProfileOptions.Tempo = MapTempo.Legacy;
         return new PatchPreset("patch-" + index, preset.Name, preset.ShortNameLocalized(true),
@@ -44,7 +49,7 @@ public static class PatchPresets
         var settings = new SettingsFile
         {
             TemplateName = "Aurora " + composition + (singleHero ? " Single Hero" : longGame ? " Long PvE" : " " + layout),
-            MapSize = longGame || players == 8 ? 256 : players >= 6 ? 224 : 192,
+            MapSize = longGame || players == 8 ? 256 : players >= 6 ? 240 : 192,
             PlayerCount = players, NeutralZoneCount = players * (longGame ? 3 : 2), NeutralZoneCastles = 1,
             PlayerStartsWithCastles = true, PlayerZoneCastles = 1, HubZoneCastles = 1, HubZoneSize = 1.5,
             Topology = MapTopology.HubAndSpoke, NoDirectPlayerConn = true, MinNeutralZonesBetweenPlayers = longGame ? 2 : 1,

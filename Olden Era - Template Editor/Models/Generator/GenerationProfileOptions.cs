@@ -52,7 +52,11 @@ public sealed partial class GenerationProfileOptions
     public const string CurrentProfile = "olden-era-" + CurrentGameVersion;
     public int SchemaVersion { get; set; } = 1;
     public string ProfileId { get; set; } = LegacyProfile;
-    public string AlgorithmVersion { get; set; } = "aurora-generator-2";
+    public const string PreviousAlgorithm = "aurora-generator-2";
+    public const string CurrentAlgorithm = "aurora-generator-3";
+    // Missing version in a saved file means the original algorithm. Only new profiles opt in.
+    public string AlgorithmVersion { get; set; } = PreviousAlgorithm;
+    [JsonIgnore] public bool UsesRoutePlanning => UsesVersionedRules && AlgorithmVersion == CurrentAlgorithm;
     public int? TemplateSeed { get; set; }
     /// <summary>Recorded for the game setup notes; never used by Aurora's template RNG.</summary>
     public int? GameSeed { get; set; }
@@ -90,6 +94,7 @@ public sealed partial class GenerationProfileOptions
     public static GenerationProfileOptions CurrentDefaults() => new()
     {
         ProfileId = CurrentProfile,
+        AlgorithmVersion = CurrentAlgorithm,
         IncludeTemplateCard = true,
         Symmetry = MapSymmetry.EqualStarts,
         Tempo = MapTempo.Balanced
