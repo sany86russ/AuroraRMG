@@ -20,6 +20,12 @@ public static class SettingsSnapshotMapper
 
     private static readonly JsonSerializerOptions CloneOptions = GenerationProfileOptions.CreateCloneOptions(SnapshotOptions);
 
+    internal static SettingsFile? ReadFile(string json, JsonSerializerOptions options)
+    {
+        TemplateJsonReader.GuardBeforeDeserialize(json);
+        return JsonSerializer.Deserialize<SettingsFile>(json, options);
+    }
+
     public static GeneratorSettings Clone(GeneratorSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);

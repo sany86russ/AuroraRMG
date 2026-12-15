@@ -3,12 +3,32 @@ using System.Text;
 using System.Text.Json;
 using Olden_Era___Template_Editor.Services;
 using Olden_Era___Template_Editor.Services.Analysis;
+using Olden_Era___Template_Editor.Services.NativeSchema;
 using OldenEraTemplateEditor.Models;
 
 namespace Olden_Era___Template_Editor.Tests;
 
 public sealed class TemplateJsonReaderTests
 {
+    [Fact]
+    public void SettingsAndNativeInputsRejectAmbiguousObjectsBeforeReading()
+    {
+        Assert.Throws<DuplicateJsonPropertyException>(() => SettingsSnapshotMapper.ReadFile(
+            """{"generatorSnapshot":{"Seed":1,"Seed":2}}""", JsonExport.Options));
+        Assert.Throws<DuplicateJsonPropertyException>(() => NativeConfigurationCodec.ParseJson(
+            """{"size":144,"spawnCount":2,"size":128}"""));
+        Assert.Throws<DuplicateJsonPropertyException>(() => NativeSchemaDocument.Parse(
+            """{"zoneClasses":[{"id":"a","id":"b"}],"mainObjectClasses":[]}"""));
+    }
+
+    [Theory]
+    [InlineData("finalBattleDay", "12")]
+    [InlineData("tournamentDays", "[1,7,14]")]
+    public void CompactCodeCannotDiscardInactiveSchedules(string key, string json)
+    {
+        var config = NativeConfigurationCodec.ParseJson($$"""{"size":144,"spawnCount":2,"flags":4,"{{key}}":{{json}}}""");
+        Assert.Throws<InvalidOperationException>(() => NativeConfigurationCodec.Encode(config));
+    }
     [Theory]
     [InlineData("{\"name\":\"first\",\"name\":\"second\"}", "name", "$.name")]
     [InlineData("{\"name\":\"same\",\"name\":\"same\"}", "name", "$.name")]

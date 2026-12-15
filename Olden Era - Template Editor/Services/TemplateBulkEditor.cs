@@ -28,6 +28,7 @@ public static class TemplateBulkEditor
         var targets = zones.OfType<JsonObject>().Where(z => wanted.Contains(z["name"]?.GetValue<string>() ?? "")).ToArray();
         if (targets.Length != wanted.Count || targets.Select(zone => zone["name"]!.GetValue<string>()).Distinct(StringComparer.Ordinal).Count() != wanted.Count)
             throw new ArgumentException("Some selected zone names are missing or duplicated.");
+        TemplateJsonReader.GuardBeforeDeserialize(jsonValue);
         var value = JsonNode.Parse(jsonValue);
         foreach (var zone in targets)
         {

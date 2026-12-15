@@ -18,6 +18,7 @@ public sealed class NativeSchemaDocument
     public static NativeSchemaDocument Parse(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
+        TemplateJsonReader.GuardBeforeDeserialize(json);
         var root = JsonNode.Parse(json, documentOptions: new JsonDocumentOptions
         {
             CommentHandling = JsonCommentHandling.Skip,
