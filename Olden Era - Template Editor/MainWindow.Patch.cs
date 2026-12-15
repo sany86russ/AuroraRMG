@@ -44,6 +44,11 @@ public partial class MainWindow
         }
         Add("S.Patch.Options", OpenGenerationOptions);
         Add("S.Patch.CatalogTitle", OpenGameCatalog);
+        Add("S.Repair.Title", async () =>
+        {
+            var catalog = await CurrentPatchCatalog(true);
+            new TemplateRepairWindow(catalog) { Owner = this }.ShowDialog();
+        });
         Add("S.Patch.Package", ExportTemplatePackage);
         Add("S.Patch.Batch", GenerateTemplateBatch);
         Add("S.Patch.BatchCurrentPresets", () => GenerateTemplateBatch("presets"));

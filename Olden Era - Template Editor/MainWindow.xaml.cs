@@ -770,7 +770,7 @@ namespace Olden_Era___Template_Editor
             int players = (int)SldPlayers.Value;
             int neutral = TotalNeutralZonesFromUi();
 
-            if (heroMin > heroMax)
+            if (ChkSingleHeroMode.IsChecked != true && heroMin > heroMax)
             {
                 SetValidationError(L.Get("S.CB.V.HeroMinMax"));
                 BtnPreview.IsEnabled = false;
@@ -798,12 +798,23 @@ namespace Olden_Era___Template_Editor
             if (TxtTemplateName.Text.Trim().Equals(L.Get("S.M.014"), StringComparison.OrdinalIgnoreCase))
                 warnings.Add(new ValidationMessage(L.Get("S.CB.V.DefaultName"), warnBrush));
 
-            // The engine's limit is heroCountMin + increment × towns, so the template stores
-            // (starting limit − increment). When the increment exceeds the starting limit that value
-            // would go negative; it is clamped at 0, which quietly raises the real starting limit.
+            // Use the generator's owned-town arithmetic before starting generation.
             int heroIncrement = (int)SldHeroIncrement.Value;
-            if (ChkSingleHeroMode.IsChecked != true && heroIncrement > heroMin)
-                warnings.Add(new ValidationMessage(L.Get("S.CB.V.HeroIncrementHigh", heroMin, heroIncrement), warnBrush));
+            if (ChkSingleHeroMode.IsChecked != true)
+            {
+                int towns = TemplateGenerator.StartingTownCount(ChkPlayerStartsWithCastles.IsChecked == true, (int)SldPlayerCastles.Value);
+                long grant = TemplateGenerator.StartingTownGrant(towns, heroIncrement);
+                if (_advancedProfileOptions.UsesVersionedRules && grant > heroMin)
+                {
+                    SetValidationError(L.Get("S.Repair.HeroCapacity", towns, heroIncrement, grant, heroMin));
+                    BtnPreview.IsEnabled = false;
+                    return false;
+                }
+                if (heroIncrement > heroMin)
+                    warnings.Add(new ValidationMessage(L.Get("S.CB.V.HeroIncrementHigh", heroMin, heroIncrement), warnBrush));
+                if (heroMax > 10)
+                    warnings.Add(new ValidationMessage(L.Get("S.Repair.ExtendedHeroes", heroMax), warnBrush));
+            }
 
             // Experimental single-player: no official RMG template ships with one spawn, so warn that the
             // resulting map must be tested in-game (it may or may not launch as a no-AI solo scenario).

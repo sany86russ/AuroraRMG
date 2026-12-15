@@ -26,7 +26,25 @@ public partial class MainWindow
         {
             try
             {
-                if (command == "--make-patch-kit")
+                if (command == "--repair-kit")
+                {
+                    var catalog = await CurrentPatchCatalog(true);
+                    var source = catalog.Source ?? throw new InvalidOperationException("Installed game required.");
+                    ExportDestination.EnsureOutsideGame(directory, source);
+                    if (Directory.Exists(directory) && Directory.EnumerateFileSystemEntries(directory).Any())
+                        throw new IOException("Use a new or empty repair directory.");
+                    Directory.CreateDirectory(directory);
+                    var references = catalog.GetReferenceCatalog();
+                    var paths = PatchAcceptanceSuite.EnumerateCorpus(source.TemplatesPath);
+                    if (!references.IsComplete || paths.Length == 0) throw new InvalidOperationException("Incomplete reference catalog or empty template directory.");
+                    foreach (var (id, options) in new[] { ("technical", new RepairOptions()), ("reviewed", new RepairOptions(true, true, true, true, RelatedLimits: true)) })
+                    {
+                        var report = await TemplateRepairBatch.InspectAsync(paths, references, options);
+                        AtomicFile.WriteAllText(Path.Combine(directory, id + ".json"), JsonSerializer.Serialize(report, JsonOptions), overwrite: false);
+                        if (report.Copies > 0) await TemplateRepairBatch.SaveAsync(Path.Combine(directory, id + ".zip"), report, references);
+                    }
+                }
+                else if (command == "--make-patch-kit")
                 {
                     var receipt = await PatchAcceptanceSuite.RunAsync(directory, await CurrentPatchCatalog(true));
                     if (!receipt.OfflinePassed) throw new InvalidOperationException("Offline acceptance did not pass.");
@@ -228,6 +246,19 @@ public partial class MainWindow
             "The shared web or advanced isolation setting is missing from the topology selector.");
         ApplySettings(file);
         checks.Add("Advanced: shared web and the isolation control are available on both topology selectors.");
+        ChkSingleHeroMode.IsChecked = false;
+        SldPlayerCastles.Value = 2;
+        ChkPlayerStartsWithCastles.IsChecked = true;
+        SldHeroMax.Value = 12;
+        SldHeroMin.Value = 3;
+        SldHeroIncrement.Value = 2;
+        Require(!Validate() && !BtnPreview.IsEnabled && LstValidation.Items.Cast<ValidationMessage>()
+            .Any(m => m.Text == L.Get("S.Repair.HeroCapacity", 2, 2, 4L, 3)), "Owned-town capacity should block invalid hero settings.");
+        SldHeroMin.Value = 4;
+        Require(Validate() && BtnPreview.IsEnabled && LstValidation.Items.Cast<ValidationMessage>()
+            .Any(m => m.Text == L.Get("S.Repair.ExtendedHeroes", 12)), "Extended hero settings should warn without blocking the preview.");
+        ApplySettings(file);
+        checks.Add("Advanced: owned-town hero capacity and the extended maximum are checked before generation.");
         _advancedProfileOptions.TemplateSeed = 424242;
         var changedSeedFile = GatherSettings();
         Require(changedSeedFile.Seed == 424242 && SettingsSnapshotMapper.RestoreSnapshot(changedSeedFile)?.Seed == 424242,
@@ -425,6 +456,42 @@ public partial class MainWindow
         checks.Add("Editor: validation uses installed identifiers and respects separate tournament starts.");
         if (catalog.Source is { Profile.Id: GenerationProfileOptions.CurrentProfile } source)
         {
+            string[] repairSample = ["All Around", "Anarchy", "Eye of the Storm", "Highway", "Jebus Arena",
+                "Jebus Outcast", "Jebus Outcast B x4", "Junction", "Nuclear", "Sworn", "Symphony"];
+            var samplePaths = repairSample.Select(n => Path.Combine(source.TemplatesPath, n + ".rmg.json")).Where(File.Exists).ToArray();
+            if (samplePaths.Length > 0)
+            {
+                var repairs = new TemplateRepairWindow(catalog, samplePaths);
+                await repairs.Loading;
+                Require(repairs.Batch != null && !repairs.Batch.Options.Capitals && !repairs.Batch.Options.Content &&
+                    !repairs.Batch.Options.Objectives && !repairs.Batch.Options.HeroLimit && !repairs.Batch.Options.RelatedLimits,
+                    "Repair preview must start with technical changes only.");
+                repairs.Capitals.IsChecked = repairs.ContentFix.IsChecked = repairs.Objectives.IsChecked = true;
+                repairs.Capitals.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Require(repairs.Batch == null && !repairs.SaveAll.IsEnabled && !repairs.SaveOne.IsEnabled,
+                    "Repair export stayed enabled after the preview settings changed.");
+                repairs.Recheck.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await repairs.Loading;
+                Require(repairs.Batch?.Files.Count == samplePaths.Length, "Rechecking templates lost an input.");
+                repairs.Search.Text = "not-a-template-name-1234";
+                Require(repairs.Files.Items.Count == 0 && !repairs.SaveOne.IsEnabled && !repairs.SaveAll.IsEnabled, "Filtering exposed an outdated selection.");
+                repairs.Search.Text = "Eye of the Storm";
+                repairs.Search.Clear();
+                await CapturePatchWindowAsync(repairs, directory, "template-repair", _ =>
+                {
+                    Require(repairs.Files.Items.Count > 0 && repairs.SaveAll.IsEnabled == (repairs.Batch!.Copies > 0),
+                        "The repair review list or export state is inconsistent.");
+                });
+                checks.Add("Repairs: opt-in gameplay settings, stale export protection, full recheck, search and selection.");
+                var compact = new TemplateRepairWindow(catalog, samplePaths);
+                compact.Width = compact.MinWidth;
+                compact.Height = compact.MinHeight;
+                await compact.Loading;
+                await CapturePatchWindowAsync(compact, directory, "template-repair-compact", _ =>
+                    Require(compact.Files.ActualHeight > 120 && compact.DetailScroll.ActualHeight > 120,
+                        "The compact repairs window has no room for reviewing changes."));
+                checks.Add("Repairs: original issues and suggested changes fit at the minimum window size.");
+            }
             var pandora = catalog.Search("pandora_box", GameContentKind.Object, rmgReferenced: true).Single(entry => entry.Sid == "pandora_box");
             Require(pandora.RewardVariants.Any(reward => reward.RewardApplyType == "OnlySelected")
                 && pandora.RewardVariants.Any(reward => reward.RollChance == 0)

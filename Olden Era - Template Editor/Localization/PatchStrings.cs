@@ -6,7 +6,7 @@ public static partial class Strings
     {
         foreach (var (key, ru, en) in PatchLabels)
         { Ru.Add(key, ru); En.Add(key, en); }
-        foreach (var (key, ru, en) in NativeEditorLabels.Concat(PatchWorkflowLabels).Concat(TemplatePropertiesLabels).Concat(Patch08210Labels))
+        foreach (var (key, ru, en) in NativeEditorLabels.Concat(PatchWorkflowLabels).Concat(TemplatePropertiesLabels).Concat(Patch08210Labels).Concat(RepairLabels))
         { Ru.Add(key, ru); En.Add(key, en); }
         foreach (var (key, ru, en) in SettingsWorkflowLabels)
         { Ru.Add(key, ru); En.Add(key, en); }
