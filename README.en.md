@@ -68,7 +68,7 @@ Border and portal guards up to **800%**, neutral-town faction rules without manu
   - [Tab "Map & Zones"](#tab--map--zones)
   - [Tab "Bonuses & Bans"](#tab--bonuses--bans)
   - [Tab "Extra Content"](#tab--extra-content-exp)
-- [Map and tools: v1.12.0 features](#-map-and-tools-v1120-features)
+- [Map and tools](#-map-and-tools)
   - [Profile, seeds and map options](#profile-seeds-and-map-options)
   - [Alliances and cooperative play](#alliances-and-cooperative-play)
   - [Content catalog and pools](#content-catalog-and-pools)
@@ -482,13 +482,13 @@ Buttons: a dropdown + **"Add"** adds a content entry; **`x`** on a row removes t
 
 ---
 
-## 🧰 Map and tools: v1.12.0 features
+## 🧰 Map and tools
 
 **Map and tools** is in the header, available in Simple and Advanced modes. **Teams and map options** opens five tabs: **Map · Alliances · Rules and calendar · Environment and content · Game and profile**. **Apply** commits the changes; **Cancel** keeps the previous settings. Generate the template again after changing its inputs.
 
 ### Profile, seeds and map options
 
-1. On **Map**, select the profile for your game version or **Aurora 1.11** for older configurations.
+1. On **Map**, choose your game profile and algorithm. The **Aurora 1.11** profile remains available for older configurations.
 2. On **Game and profile**, check the source. An empty path enables Steam-library discovery; an explicit path must point to the game's install root. The dialog shows version, Steam build and data fingerprints. Unknown versions are shown as unknown; bundled settings remain available.
 3. Configure the map, click **Apply**, then **Create template**. The detailed card adds the selected rules and tags to the in-game template picker.
 
@@ -497,12 +497,24 @@ Buttons: a dropdown + **"Add"** adds a content entry; **`x`** on a row removes t
 | **Map richness** | Five levels: very poor, poor, normal, rich, very rich. Changes resource and content budgets. |
 | **Map challenge** | Six generator guard levels: easy, normal, hard, unfair, impossible, apocalypse. AI difficulty is selected separately in game. |
 | **Symmetry of conditions** | Asymmetric, equal starts or team symmetry. Aligns settings and graph structure; the game creates geometry and object positions. |
-| **Game pace** | Legacy, early contact, balanced or exploration. Balanced and Exploration build a graph with neutral buffers instead of the selected topology; use Legacy pacing to retain your own topology. The preview and summary show the actual structure. Pacing does not control AI behavior. |
+| **Game pace** | In Aurora 3, Balanced leaves at least one neutral zone between opponents and Exploration leaves at least two. Legacy pace and Early contact honor manual spacing limits. Pace does not control AI behavior. |
 | **Total neutral towns / maximum per zone** | Distributes the chosen town count among eligible neutral zones. Impossible combinations are rejected. |
 | **Budgets by eligible area** | Budget coefficients per 10 eligible free cells. The actual cell count is known only after the game generates the map. |
 | **Card and description** | Detailed rules and tags in the game picker, plus the author's description. |
 
 The **Aurora template seed** controls `.rmg.json`. In Simple mode and the options dialog, use **hex without `0x`**, such as `000006C1` for decimal 1729. The dialog reads hex first: `1729` means `0x1729` (5929); signed-integer parsing is only a fallback when hex is not recognized. Batch-generation seed lists accept **decimal integers**. **Game seed (for setup notes, hex)** is recorded separately and does not control Aurora's RNG: enter it in game as well. An empty game seed means it was not recorded. Repetition requires the full `.oetgs`, template seed, generation profile and the same algorithm version; repeating a game world additionally depends on the game version and its seed. Importing native settings does not make Aurora's RNG equal to the game's RNG.
+
+### Choosing an algorithm
+
+**Aurora 3** is the default for new Olden Era 0.82.10 configurations and the 53 current presets. In Simple mode, click the profile button next to the generator heading. You can change richness, challenge and pace in the main window. The summary counts actual zones, neutral towns and traversable connections. The preview shows the connections between zones. The game places the terrain and objects.
+
+- Changing pace keeps the selected layout. The generator reserves neutral zones and checks shortest paths after each additional portal. It may add fewer portals than requested.
+- In quick Lanes, each player gets two zones before the shared arena. With equal starts, each lane has a town in its second zone by default. Quick generation increases the map size when necessary to allow 1,024 cells per zone. In Advanced mode you choose the size.
+- Resource frequency of 100% uses the full base budget. Aurora 2 applied a factor of 0.5 to the same absolute budgets. A per-zone town cap preserves the placement of retained towns.
+
+The current PvE 1 vs 4 and 1 vs 6 presets use sizes 192 and 208, and the six-player team presets use size 240. Mega Rich allows 10 heroes. The original 43 Legacy presets retain their previous settings.
+
+**Aurora 2** stays selected for saved configurations using that algorithm and for older files without an algorithm identifier. Outside teams and tournaments, its Balanced and Exploration settings use a ring. To compare results, open a copy of the settings, keep the same seed and switch the algorithm on the **Map** tab.
 
 ### Alliances and cooperative play
 
