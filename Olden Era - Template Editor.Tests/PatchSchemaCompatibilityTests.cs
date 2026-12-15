@@ -170,6 +170,36 @@ public class PatchSchemaCompatibilityTests
     }
 
     [Fact]
+    public void StockGuardMarkersArePreservedWithoutHidingUnrecognizedOrNewInvalidValues()
+    {
+        var source = ValidTemplate();
+        var link = source.Variants![0].Connections![0];
+        link.GuardZone = "Center";
+        foreach (var value in new[] { -2000, -5000, -10000 })
+        {
+            link.GuardValue = value;
+            var imported = TemplateCompatibilityValidator.Validate(source, TemplateValidationMode.TolerantImport);
+            Assert.Equal(2, imported.Count(issue => issue.Severity == TemplateIssueSeverity.Information && issue.Code.StartsWith("guard.native")));
+            AssertIssue(source, "guard.nativeCenter");
+            AssertIssue(source, "guard.nativeValue");
+            var draft = new TemplatePropertiesDraft(source);
+            var candidate = draft.Snapshot();
+            candidate["name"] = "Updated description";
+            var edited = draft.Commit(candidate, out var findings);
+            Assert.Equal(value, edited.Variants![0].Connections![0].GuardValue);
+            Assert.DoesNotContain(findings, issue => issue.Severity == TemplateIssueSeverity.Error);
+            candidate["variants"]![0]!["connections"]![0]!["guardValue"] = value == -2000 ? -5000 : -2000;
+            Assert.Throws<InvalidOperationException>(() => draft.Commit(candidate, out _));
+        }
+        link.GuardZone = "center";
+        link.GuardValue = -10001;
+        AssertIssue(source, "reference.zone");
+        AssertIssue(source, "number.nonnegative");
+        Assert.Contains(TemplateCompatibilityValidator.Validate(source, TemplateValidationMode.TolerantImport),
+            issue => issue.Code == "reference.zone" && issue.Severity == TemplateIssueSeverity.Warning);
+    }
+
+    [Fact]
     public void Validator_RejectsInvalidNumbersAndReactionDistribution()
     {
         var template = ValidTemplate();

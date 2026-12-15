@@ -542,12 +542,22 @@ public static class TemplateCompatibilityValidator
         private void ValidateConnection(Connection connection, string path, HashSet<string> names)
         {
             Known(connection.ConnectionType, KnownValues.ConnectionTypes, path + ".connectionType", verified: true);
-            Nonnegative(connection.GuardValue, path + ".guardValue");
+            // These signed values occur on links in 0.82.10. Their in-game interpretation is
+            // unverified. Keep them intact in imports, but don't allow generating new negatives.
+            if (connection.GuardValue is -2000 or -5000 or -10000)
+                ImportedGuard("guard.nativeValue", path + ".guardValue",
+                    $"Signed connection guard value {connection.GuardValue} occurs in Olden Era templates. Preserve the original value or choose a nonnegative value.");
+            else Nonnegative(connection.GuardValue, path + ".guardValue");
             Nonnegative(connection.GuardWeeklyIncrement, path + ".guardWeeklyIncrement");
             Fraction(connection.GuardRandomization, path + ".guardRandomization");
             Nonnegative(connection.Length, path + ".length");
             if (connection.GuardZone is { Length: > 0 } zone && !names.Contains(zone))
-                Error("reference.zone", path + ".guardZone", $"Unknown guard zone '{zone}'.");
+            {
+                if (zone == "Center")
+                    ImportedGuard("guard.nativeCenter", path + ".guardZone",
+                        "Olden Era templates also use 'Center' without a zone of that name. Preserve the original marker or select an existing zone.");
+                else Error("reference.zone", path + ".guardZone", $"Unknown guard zone '{zone}'.");
+            }
             Known(connection.GuardReaction, ["Aggressive", "Negative", "Common", "Friendly", "Peaceful", "Docile"], path + ".guardReaction", verified: true);
             Known(connection.GatePlacement, ["Random", "Center", "NearZone"], path + ".gatePlacement", verified: true);
             if (connection.GatePlacement == "NearZone") RequiredTarget(connection.GatePlacementArgs, names, path + ".gatePlacementArgs", "zone");
@@ -757,6 +767,8 @@ public static class TemplateCompatibilityValidator
         private void FiniteFloat(double? value, string path)
         { if (value.HasValue && (!double.IsFinite(value.Value) || value > float.MaxValue || value < -float.MaxValue)) Error("number.nativeFloat", path, "Value must fit the native finite float range."); }
 
+        private void ImportedGuard(string code, string path, string message) => issues.Add(new(code, path,
+            mode == TemplateValidationMode.TolerantImport ? TemplateIssueSeverity.Information : TemplateIssueSeverity.Error, message));
         private void Error(string code, string path, string message) => issues.Add(new(code, path,
             mode == TemplateValidationMode.TolerantImport ? TemplateIssueSeverity.Warning : TemplateIssueSeverity.Error, message));
         private void Warn(string code, string path, string message) => issues.Add(new(code, path, TemplateIssueSeverity.Warning, message));
