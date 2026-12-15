@@ -13,7 +13,7 @@ public sealed record TemplatePackageRequest(RmgTemplate Template, SettingsFile S
 {
     public int? TemplateSeed { get; init; }
     public int? GameSeed { get; init; }
-    public string AlgorithmVersion { get; init; } = "aurora-generator-2";
+    public string? AlgorithmVersion { get; init; }
     public GameCompatibilityProfile? Profile { get; init; }
     public byte[]? PreviewPng { get; init; }
     public bool IncludeSettings { get; init; } = true;
@@ -62,17 +62,19 @@ public static class TemplatePackageService
         if (preview is not null) ValidatePreview(preview);
         var profile = request.Profile ?? GameCompatibilityProfile.Legacy;
         var actualSettings = SettingsSnapshotMapper.RestoreSnapshot(request.Settings);
+        var generation = actualSettings?.ProfileOptions ?? request.Settings.ProfileOptions;
         var manifest = new TemplatePackageManifest
         {
-            AlgorithmVersion = request.AlgorithmVersion,
+            AlgorithmVersion = actualSettings?.ProfileOptions.AlgorithmVersion ?? request.AlgorithmVersion ?? generation.AlgorithmVersion,
             ProfileId = profile.Id,
-            GenerationProfileId = actualSettings?.ProfileOptions.ProfileId ?? request.Settings.ProfileOptions.ProfileId,
+            GenerationProfileId = generation.ProfileId,
             GameDataProfileId = profile.Id,
             ProfileEvidence = profile.Evidence,
             SettingsFile = request.IncludeSettings ? "settings.oetgs" : null,
             TemplateSha256 = Convert.ToHexString(SHA256.HashData(templateBytes)),
             SettingsSha256 = settingsBytes is null ? null : Convert.ToHexString(SHA256.HashData(settingsBytes)),
-            TemplateSeed = request.TemplateSeed, GameSeed = request.GameSeed,
+            TemplateSeed = request.TemplateSeed ?? actualSettings?.Seed ?? generation.TemplateSeed ?? request.Settings.Seed,
+            GameSeed = request.GameSeed ?? generation.GameSeed,
             SettingsSchemaVersion = request.Settings.SchemaVersion,
             ValidationWarningCount = issues.Count(i => i.Severity == TemplateIssueSeverity.Warning),
             ValidationWarningCodes = issues.Where(i => i.Severity == TemplateIssueSeverity.Warning).Select(i => i.Code).Distinct().ToList(),
@@ -80,14 +82,14 @@ public static class TemplatePackageService
         };
         string notesRu = $"AuroraRMG — пакет шаблона\n\nШаблон: {snapshot.Name}\n" +
             $"Профиль генерации Aurora: {manifest.GenerationProfileId}\nПрофиль проверки данных игры: {manifest.GameDataProfileId}\nАлгоритм: {manifest.AlgorithmVersion}\n" +
-            $"Seed структуры шаблона: {request.TemplateSeed?.ToString() ?? "не записан"}\nSeed карты в игре: {request.GameSeed?.ToString() ?? "выбирается отдельно в игре"}\n\n" +
+            $"Seed структуры шаблона: {manifest.TemplateSeed?.ToString() ?? "не записан"}\nSeed карты в игре: {manifest.GameSeed?.ToString() ?? "выбирается отдельно в игре"}\n\n" +
             "Скопируйте template.rmg.json в map_templates установленной игры, затем выберите его при настройке матча. " +
             (request.IncludeSettings ? "settings.oetgs открывается в AuroraRMG. " : "Настройки генератора в этот пакет не включены. ") + "Выбор фракций и людей/ИИ выполняется в игре.\n" +
             "Seed Aurora определяет структуру шаблона. Seed игры отдельно определяет размещение на карте.\n" +
             "Статическая проверка JSON выполнена; успешная генерация и завершение матча требуют проверки в игре.\n";
         string notesEn = $"AuroraRMG — template package\n\nTemplate: {snapshot.Name}\n" +
             $"Aurora generation profile: {manifest.GenerationProfileId}\nGame data audit profile: {manifest.GameDataProfileId}\nAlgorithm: {manifest.AlgorithmVersion}\n" +
-            $"Template structure seed: {request.TemplateSeed?.ToString() ?? "not recorded"}\nIn-game map seed: {request.GameSeed?.ToString() ?? "selected separately in game"}\n\n" +
+            $"Template structure seed: {manifest.TemplateSeed?.ToString() ?? "not recorded"}\nIn-game map seed: {manifest.GameSeed?.ToString() ?? "selected separately in game"}\n\n" +
             "Copy template.rmg.json into the installed game's map_templates folder, then select it when configuring the match. " +
             (request.IncludeSettings ? "Open settings.oetgs in AuroraRMG. " : "Generator settings are not included in this package. ") + "Select factions and human/AI slots in the game.\n" +
             "The Aurora seed determines template structure. The game seed separately determines map placement.\n" +
