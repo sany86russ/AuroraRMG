@@ -17,34 +17,29 @@
 
 </div>
 
-## New in v1.12.1 · Olden Era 0.82.10
+## New in v1.13.0 · Aurora 3
 
-- **Map and tools → Teams and map options** offers the **Olden Era 0.82.10** profile. **0.81.04** and **Aurora 1.11** are available for previously saved settings. Aurora checks installed game data by version, Steam build, and checksums.
-- In **Rules and calendar**, you can ban skills from the installed catalog and enable champion selection at the Hell Light Spire for tournaments and final battles. The generator checks that each tournament start can reach a spire when this option is enabled.
-- The Pandora catalog identifies rewards that let the player choose one option and marks entries with zero roll weight. The RMG filter includes mandatory objects from stock templates. The graph editor can switch among map variants, edit them, and save their layouts separately.
-- Aurora applies the extra portal limit to the entire template. Each seed in a Simple batch follows the same path as a single generation. The main window offers to save changed settings before replacing them or closing.
-- Simple and Advanced keep separate settings. Bulk editing starts on the active variant. The editor validates connection and object references before saving. The artifact picker includes entries from the installed game.
-- Switching languages and updating custom pools are faster. The schema editor keeps the selected node after applying a change. Turning off PNG output keeps the current template ready to export.
+**Pick your map before the match.** Click **Compare seeds** in Simple mode. The generator checks the original and 15 alternatives. Compare routes to towns, guard strength and starting conditions, then save your favorite.
 
-[v1.12.1 RU/EN changelog](docs/release-notes-v1.12.1.md) · [Download v1.12.1](https://github.com/sany86russ/AuroraRMG/releases/tag/v1.12.1) · [Report a generator or in-game issue](https://github.com/sany86russ/AuroraRMG/issues/new?template=aurorarmg-bug.yml)
+| Goal | What to try |
+|---|---|
+| Keep your layout when changing pace | [Aurora 3](#choosing-an-algorithm) preserves the layout, reserves neutral zones and checks whether portals would bring opponents too close. |
+| Find fair starts | In [seed comparison](#comparing-seeds), match the size and layout. Compare crossing counts and total guard strength on the way to the objective. |
+| Fix an older template | [Check and repair templates](#check-and-repair-templates) lets you review each change and save checked copies to ZIP. Changes to gameplay are optional. |
+| Play without configuring a map | Pick one of [53 refreshed templates](ReadyMaps) for Olden Era 0.82.10. Aurora 2 remains available for earlier settings. |
 
-Run the built EXE with `--make-patch-kit <new-folder>` outside the game directory to prepare in-game scenarios. Use `--gen-readymaps <folder> --lang ru` to reproduce the 53 checked-in ReadyMaps, including team presets.
+**[Download AuroraRMG v1.13.0 for Windows x64](https://github.com/sany86russ/AuroraRMG/releases/download/v1.13.0/AuroraRMG.exe)** · [Full RU/EN changelog](docs/release-notes-v1.13.0.md) · [Report an issue](https://github.com/sany86russ/AuroraRMG/issues/new?template=aurorarmg-bug.yml)
 
-## New in v1.12.0
+<details>
+<summary>Previous releases and compatibility checks</summary>
 
-Updated for **Olden Era 0.81.04**: actual alliances and cooperative layouts, **53 current presets** (43 updated + 10 team presets), a separate set of 43 Legacy presets, map richness and challenge, battle calendars, rivers and troop growth. The catalog reads IDs, names and reward variants from your installed game; the editor adds template properties, bulk zone editing and fractional pool weights.
+- [v1.12.1](docs/release-notes-v1.12.1.md) added the 0.82.10 profile, Hell Light Spire champion selection and map variant editing.
+- [v1.12.0](docs/release-notes-v1.12.0.md) added the 0.81.04 profile, alliances, a battle calendar and the game catalog. [Test details](docs/plans/2026-10-14-implementation-status.md).
+- [v1.11.0](docs/release-notes-v1.11.0.md) added guards up to 800%, neutral town factions and mirrored connections.
 
-Settings `.oetgs` now retain complete generation snapshots. Template ZIP packages, sequential batches, local diagnostics and a separate `.mrmg.json` native schema editor are available through **Map and tools** in both working modes.
+Run the EXE with `--make-patch-kit <new-folder>` outside the game directory to prepare match scenarios. Use `--gen-readymaps <new-folder> --lang ru` to reproduce the 53 files in ReadyMaps. Check map placement and victory conditions in game.
 
-[v1.12.0 RU/EN changelog](docs/release-notes-v1.12.0.md) · [Download v1.12.0](https://github.com/sany86russ/AuroraRMG/releases/tag/v1.12.0) · [Implementation checks and game acceptance](docs/plans/2026-10-14-implementation-status.md)
-
-Automated checks cover the file format and editor behavior. Check actual geometry, object placement, allied victory and calendar behavior in game with several game seeds.
-
-## Previously: v1.11.0
-
-Border and portal guards up to **800%**, neutral-town faction rules without manual JSON editing, and fixes for mirrored references and undo/redo. Window layouts, RU/EN translations, file saving and automatic updates have also been improved.
-
-[Full RU/EN changelog](docs/release-notes-v1.11.0.md) · [Download v1.11.0](https://github.com/sany86russ/AuroraRMG/releases/tag/v1.11.0)
+</details>
 
 ---
 
@@ -62,16 +57,20 @@ Border and portal guards up to **800%**, neutral-town faction rules without manu
 - [Auto-update](#-auto-update)
 - [Quick start](#-quick-start)
 - [Working modes: Simple and Advanced](#-working-modes-simple-and-advanced)
+  - [Comparing seeds](#comparing-seeds)
 - [Interface overview](#-interface-overview)
 - [All settings (in detail)](#️-all-settings)
-  - [Tab "Rules"](#tab--rules)
-  - [Tab "Map & Zones"](#tab--map--zones)
+  - [Tab "Map Rules"](#tab--map-rules)
+  - [Tab "Zone Setup"](#tab--zone-setup)
+  - [Tab "Zone Content"](#tab--zone-content)
   - [Tab "Bonuses & Bans"](#tab--bonuses--bans)
-  - [Tab "Extra Content"](#tab--extra-content-exp)
 - [Map and tools](#-map-and-tools)
   - [Profile, seeds and map options](#profile-seeds-and-map-options)
+  - [Choosing an algorithm](#choosing-an-algorithm)
   - [Alliances and cooperative play](#alliances-and-cooperative-play)
   - [Content catalog and pools](#content-catalog-and-pools)
+  - [Check and repair templates](#check-and-repair-templates)
+  - [Template properties and bulk editing](#template-properties-and-bulk-editing)
   - [Native schemas and configuration import](#native-schemas-and-configuration-import)
   - [ZIP packages, batches and diagnostics](#zip-packages-batches-and-diagnostics)
 - [Preview panel & generation](#-preview-panel--generation)
@@ -102,6 +101,9 @@ A map template is a set of rules the game uses to build a random map when you st
 | | |
 |---|---|
 | ⚡ **Two working modes** | **Simple** — a map in a few clicks (pick a few options → done); **Advanced** — full manual control. Toggle in the header. See [Working modes](#-working-modes-simple-and-advanced). |
+| 🧭 **Aurora 3** | route planning that accounts for pace, a shared arena, teams and portals |
+| 🎯 **Seed comparison** | up to 16 candidates with previews, filters and routes to the objective |
+| 🛠 **Template repair** | review edits and save checked copies to ZIP |
 | 🎲 **53 current presets + 43 Legacy** | 43 updated 1v1 / FFA / PvE configurations + 10 team presets; Aurora 1.11 configurations remain in a separate group |
 | 🤝 **Alliances and co-op** | 2v2, 3v3, 4v4, multiple teams and unequal groups; manual assignments and locked slots |
 | 🗺 **Visual zone editor** | interactive canvas: zones, connections, inspector, PNG export — edit the map graph by hand |
@@ -181,10 +183,10 @@ Before installation, the app checks file size, Windows executable format and SHA
 **Way 1 — Simple Mode (easiest, recommended for newcomers):**
 
 1. Launch AuroraRMG — it opens in **Simple Mode** by default (the **Simple / Advanced** toggle is in the header, next to the language).
-2. Pick a few options: players, game type, size, length, victory condition.
+2. Choose the player count, game type, size, length and victory condition. Set richness, challenge and pace below.
 3. Open **Map and tools → Teams and map options** and select your game version's profile. For co-op, configure the **Alliances** tab. You can also set the game install path here.
-4. Click **"⚔ Create map"** — preview, summary and warnings appear on the right. Resolve errors before saving.
-5. Click **"💾 Save to game folder"** and enter the template name.
+4. Click **Create map** for one candidate or **Compare seeds** for a selection. In the comparison window, pick a candidate and click **Use this map**.
+5. Check the preview and warnings, click **Save to game folder** and name the template. Save your `.oetgs` settings to reproduce it later.
 6. Launch Olden Era → start a new game → pick your template; assign human/AI players, factions, AI difficulty and the game seed in lobby/hotseat.
 
 More in [Working modes](#-working-modes-simple-and-advanced).
@@ -225,10 +227,13 @@ For players who **don't want to learn templates**. You set a few clear options a
 | **Victory condition** | Classic, City Hold, Capital Hold, Final Battle, Tournament and Guardian's Demise; see [conditions and limits](#-victory-conditions--special-modes). |
 | **Border guards** | Strength of the monster guards on the passages between zones: **Weak / Normal / Strong / Fortress / Impassable / 800%**. The new **800%** option sets exactly 800% at any chaos level; existing levels are preserved (in Advanced mode it's the "Border/portal guards" slider). |
 | **Neutral castle faction** | Which faction the **capturable** castles in neutral zones belong to: **Random** or a specific one (Human/Undead/Dungeon/Nature/Demon/Unfrozen). A full town of the chosen faction — unowned until you capture it. Handy for co-op "lanes" maps where you take a town of a chosen faction along the way. |
+| **Map richness** | Sets budgets for resources and objects. |
+| **Map challenge** | Adjusts guard strength and growth. Choose AI difficulty in game. |
+| **Game pace** | Adjusts spacing between opponents. See [Choosing an algorithm](#choosing-an-algorithm). |
 | **Extras** | Water, portals, stronger neutrals. |
 | **Seed** 🎲 📋 | Reproduces the **Aurora template** together with a complete `.oetgs`, the same generation profile and algorithm version. Set the game seed separately in game. 🎲 = new random, 📋 = copy. |
 
-Then: **"⚔ Create map"** → a **preview** and a short **summary** (including an estimated game length, a **balance score** and a **"what's inside"** breakdown — see [Map analysis](#-map-analysis-balance--contents)) appear on the right → **"💾 Save to game folder"** (asks for a name and drops the map straight into the game) or **"Save as…"**. A **hint for every option** sits at the bottom of the window. Any map can be **"Opened in Advanced mode"** and fine-tuned by hand.
+After generation, the preview and [map summary](#-map-analysis-balance--contents) appear on the right. Choose **Save to game folder** or **Save as…**. To fine-tune the template, click **Open in Advanced mode**.
 
 #### Comparing seeds
 
@@ -244,7 +249,7 @@ Click **Use this map** to apply exactly the candidate shown. Closing the window 
 
 <img src="https://raw.githubusercontent.com/sany86russ/AuroraRMG/main/docs/ui-rules-en.png" alt="Advanced mode — Map Rules tab" width="100%"/>
 
-Four main tabs (**Rules · Map & Zones · Bonuses & Bans · Extra Content**) control topology, economy, guards, environment and content. **Map and tools** adds profiles, alliances, calendars, the catalog and file sharing. The **visual zone editor** lets you refine the graph itself. More in [Interface overview](#-interface-overview) and [All settings](#️-all-settings).
+The **Map Rules · Zone Setup · Zone Content · Bonuses & Bans** tabs let you customize victory conditions, layout, economy and guards. **Map and tools** includes profiles, alliances, the calendar, the catalog and template repair. Use the [visual zone editor](#-visual-zone-editor) to change zones and connections on the graph.
 
 > 💡 **Which to pick?** Want a good random map fast — **Simple**. Want to tweak every detail — **Advanced**. You can switch any time, and a Simple-mode result can always be refined in Advanced.
 
@@ -254,22 +259,9 @@ Four main tabs (**Rules · Map & Zones · Bonuses & Bans · Extra Content**) con
 
 > The section below describes **Advanced mode** (the full set of tabs). If you're in **Simple Mode**, switch with the **Advanced** button in the header. For Simple Mode see [Working modes](#-working-modes-simple-and-advanced).
 
-The window has three areas:
-
-```
-┌──────────────────────────────────────────────────────────────┐
-│  🧭 AuroraRMG [v1.12.1] —  file_name    🔄 📂 💾 💾… RU EN  _ ☐ ✕ │   ← Header
-├───────────────┬──────────────────────────────┬───────────────┤
-│  Rules        │                              │  ⚔ Create      │
-│  Map & Zones  │     Selected tab content     │   template     │
-│  Bonuses/Bans │                              │  ┌──────────┐  │
-│  Extra Content│                              │  │ map      │  │
-│  …            │                              │  │ preview  │  │
-│ ← navigation →│                              │  └──────────┘  │
-│               │                              │  💾 Save       │
-└───────────────┴──────────────────────────────┴───────────────┘
-   left rail          work area                action panel
-```
+- **Top bar** shows the file name, version, save controls, mode and language switches, and the Map and tools menu.
+- **Left pane** contains four tabs. Scroll through the active tab to see all its settings.
+- **Right pane** lets you generate a template, review warnings and the preview, save the file or open the zone editor.
 
 ### Window header
 
@@ -282,9 +274,9 @@ The window has three areas:
 | 💾 | Save settings | `Ctrl + S` |
 | 💾… | Save settings as… | `Ctrl + Shift + S` |
 | **Simple** / **Advanced** | Switch the working mode (Simple by default; remembered). See [Working modes](#-working-modes-simple-and-advanced) | — |
-| 🗺 **Editor** | Open the visual zone editor | — |
+| **GitHub** | Open the project repository | — |
 | **RU** / **EN** | Switch UI language (instant) | — |
-| **Map and tools** | Profiles, alliances, calendar, catalog, ZIP packages, batches, diagnostics and native schemas | — |
+| **Map and tools** | Profile, alliances, calendar, catalog, template checks and repair, ZIP, batches, diagnostics and native schemas | — |
 | `_` `☐` `✕` | Minimize / maximize / close | — |
 
 > "Settings" (💾) is an `.oetgs` file with **all** editor parameters so you can continue later. It is **not** a game template. The game `.rmg.json` is created separately via "Create template" → "Save".
@@ -293,24 +285,31 @@ The window has three areas:
 
 | Tab | About |
 |---|---|
-| **Rules** | Basic map parameters, heroes, victory conditions, environment |
-| **Map & Zones** | Topology (map shape) and detailed zone setup |
+| **Map Rules** | Map settings, heroes, victory conditions and environment |
+| **Zone Setup** | Map layout, connections and zone settings |
+| **Zone Content** | Mines, treasures and other required objects where space permits |
 | **Bonuses & Bans** | Starting bonuses for players, banning items, spells and heroes |
-| **Extra Content [EXP.]** | Mandatory zone content (mines, treasures, etc.), subject to the game's placement capabilities |
 
 ### How it looks
 
 <details open>
-<summary><b>"Rules" tab</b> — basic parameters, heroes, victory conditions, environment</summary>
+<summary><b>"Map Rules" tab</b> — basic parameters, heroes, victory conditions, environment</summary>
 
-<img src="https://raw.githubusercontent.com/sany86russ/AuroraRMG/main/docs/ui-rules-en.png" alt="Rules tab" width="100%"/>
+<img src="https://raw.githubusercontent.com/sany86russ/AuroraRMG/main/docs/ui-rules-en.png" alt="Map Rules tab" width="100%"/>
 
 </details>
 
 <details>
-<summary><b>"Map & Zones" tab</b> — map topology and zone setup</summary>
+<summary><b>"Zone Setup" tab</b> — map topology and zone setup</summary>
 
-<img src="https://raw.githubusercontent.com/sany86russ/AuroraRMG/main/docs/ui-map-zones-en.png" alt="Map & Zones tab" width="100%"/>
+<img src="https://raw.githubusercontent.com/sany86russ/AuroraRMG/main/docs/ui-map-zones-en.png" alt="Zone Setup tab" width="100%"/>
+
+</details>
+
+<details>
+<summary><b>"Zone Content" tab</b> — mandatory zone content</summary>
+
+<img src="https://raw.githubusercontent.com/sany86russ/AuroraRMG/main/docs/ui-extra-content-en.png" alt="Zone Content tab" width="100%"/>
 
 </details>
 
@@ -318,13 +317,6 @@ The window has three areas:
 <summary><b>"Bonuses & Bans" tab</b> — starting bonuses and item/spell/hero bans</summary>
 
 <img src="https://raw.githubusercontent.com/sany86russ/AuroraRMG/main/docs/ui-bonuses-bans-en.png" alt="Bonuses & Bans tab" width="100%"/>
-
-</details>
-
-<details>
-<summary><b>"Extra Content [EXP.]" tab</b> — mandatory zone content</summary>
-
-<img src="https://raw.githubusercontent.com/sany86russ/AuroraRMG/main/docs/ui-extra-content-en.png" alt="Extra Content tab" width="100%"/>
 
 </details>
 
@@ -336,7 +328,7 @@ The window has three areas:
 
 > Values in parentheses are the **range** and **default**. The `[EXP.]` tag marks an experimental feature that may produce unstable results.
 
-### Tab · "Rules"
+### Tab · "Map Rules"
 
 #### "Template" block
 
@@ -357,7 +349,7 @@ The window has three areas:
 | **Limit gain per town** | Capacity gained per owned town *(0 – 10, default 1)*, including owned starting towns. |
 | **Single-hero mode** | A special mode: a player has only one hero. |
 
-Each hero value can be entered with the slider, **−/+** buttons or a number field. The 0.81.04 profile accounts for owned starting towns when deriving the game's base rule. If those towns already grant more capacity than the requested starting limit, increase the limit or reduce the increment/owned town count. **Template properties** edits the native base minimum directly. Verify the actual number of spawned starting heroes in game.
+The **0.82.10** and **0.81.04** profiles count all owned starting towns. Two towns granting 2 slots each already provide 4 hero slots. If the starting limit is 3, increase it to 4 or reduce the per-town increase. Values above 10 exceed Quick Start choices and trigger a warning. Single-hero mode ignores hidden limits. **Template properties** edits the base minimum before town bonuses.
 
 #### "Game rules" block
 
@@ -385,7 +377,7 @@ Each hero value can be entered with the slider, **−/+** buttons or a number fi
 
 ---
 
-### Tab · "Map & Zones"
+### Tab · "Zone Setup"
 
 #### "Topology" block — map shape
 
@@ -397,7 +389,7 @@ Each hero value can be entered with the slider, **−/+** buttons or a number fi
 | **Shared web** | Each starting path leads to two adjacent zones on a neutral ring. If there is a single central zone, all paths meet there. |
 | **Hub** | All zones connect to a shared central hub; players never border directly. |
 | **Chain** | Zones in a line from one end to the other, not closed. |
-| **Lanes** | Parallel non-crossing corridors: each player advances down their own path of **bronze → silver → gold** zones, and all corridors converge only on a single central contested "arena" at the end. Players meet only there; guards on the passages rise toward the centre. Neutral castles are dealt **evenly** across the corridors — nobody gets a "spare" castle on their path. In Simple Mode this corresponds to the **"Lanes (corridors)"** game type. |
+| **Lanes** | Each player follows a separate corridor toward a shared arena. In Simple mode with equal starts, Aurora 3 places a town in the second zone of each lane by default. |
 
 <img src="https://raw.githubusercontent.com/sany86russ/AuroraRMG/main/docs/ui-simple-lanes-en.png" alt="Lanes topology" width="100%"/>
 
@@ -433,30 +425,16 @@ Advanced settings (the **"Advanced settings"** checkbox in the block header):
 | Setting | Description |
 |---|---|
 | **Per-tier neutral zones** | Fine layout of neutral zones: 6 sliders *(each 0 – 30)* — **weak / medium / strong**, each in a **without-town** and **with-town** variant. Replaces the simple "Extra neutral zones" slider. 48 zones is an interface reference based on Full Hire, not a verified engine limit. |
-| **Min. neutrals between players** | Minimum neutral zones between players *(0 – 8, default 0)*. Works if topology, zone count and portals allow it. |
+| **Min. neutrals between players** | From 0 to 8. Aurora 3 takes the selected pace into account and checks paths including additional portals. Adjust the zone count, depth or layout if the map is too crowded. |
 | **Player zone size** `[EXP.]` | Relative weight of a player zone *(0.5× – 2×, default 1×)*. |
 | **Neutral zone size** `[EXP.]` | Relative weight of a neutral zone *(0.5× – 2×, default 1×)*. |
 | **Guard strength spread** | Random spread of guard strength *(0% – 50%, default 5%)*. |
 
-> In simple mode a single **"Extra neutral zones"** slider *(0 – 30)* is available — a quick way to add neutrals without splitting them by quality.
+> Turn off Advanced settings on the Zone Setup tab to specify the number of extra neutral zones with a single slider.
 
 ---
 
-### Tab · "Bonuses & Bans"
-
-| Section | Description |
-|---|---|
-| **Starting bonuses** | A list of bonuses granted **equally to all players** at the start. The **`+`** button opens the bonus picker; **`×`** removes an entry. |
-| **Banned items** | Artifacts that **won't appear** on the map. **`+`** — pick items (with filter and categories), **`×`** — unban. |
-| **Banned spells** | Spells excluded from this map. **`+`** — pick, **`×`** — unban. |
-| **Banned heroes** | Heroes that won't appear on the map (`globalBans.heroes`). Per-faction colour tags. **`+`** — pick, **`×`** — unban. |
-
-> [!TIP]
-> **Heroes from your game version.** Aurora has a bundled list by default. **"Connect the installed game's assets"** reads names and IDs from the local `Core.zip`; the count depends on the installed version. These data are not uploaded or bundled in the distribution. The editor remains usable without them.
-
----
-
-### Tab · "Extra Content [EXP.]"
+### Tab · "Zone Content"
 
 > [!WARNING]
 > Experimental section. It defines **mandatory content** — objects requested in every zone of the chosen type, subject to the space available to the game engine. Overdoing it can make a map unbalanced or unplayable.
@@ -490,6 +468,20 @@ For each added object you get:
 | **Road** | Distance from a road: **Any / Adjacent / Near / Medium / Far / Very far**. |
 
 Buttons: a dropdown + **"Add"** adds a content entry; **`x`** on a row removes the object; **"Reset to defaults"** restores the standard set for the zone.
+
+---
+
+### Tab · "Bonuses & Bans"
+
+| Section | Description |
+|---|---|
+| **Starting bonuses** | A list of bonuses granted **equally to all players** at the start. The **`+`** button opens the bonus picker; **`×`** removes an entry. |
+| **Banned items** | Artifacts that **won't appear** on the map. **`+`** — pick items (with filter and categories), **`×`** — unban. |
+| **Banned spells** | Spells excluded from this map. **`+`** — pick, **`×`** — unban. |
+| **Banned heroes** | Heroes that won't appear on the map (`globalBans.heroes`). Per-faction colour tags. **`+`** — pick, **`×`** — unban. |
+
+> [!TIP]
+> **Heroes from your game version.** Aurora has a bundled list by default. **"Connect the installed game's assets"** reads names and IDs from the local `Core.zip`; the count depends on the installed version. These data are not uploaded or bundled in the distribution. The editor remains usable without them.
 
 ---
 
@@ -618,7 +610,7 @@ Packages include only selected materials. If exact settings contain known creden
 
 Diagnostics contain reduced settings, validation results and bounded portions of explicitly selected logs. Known path and credential patterns are masked; truncated and unreadable logs appear in the receipt. Complete imported native schemas are replaced by **byte size, SHA-256 and an omission reason**; the original `.oetgs` stays intact. Game assets and dumps are not added. Review the archive before manually sharing it; arbitrary unknown text cannot be assumed automatically anonymous.
 
-### New windows
+### Settings and editor windows
 
 | Map options | Alliances |
 |:---:|:---:|
@@ -756,7 +748,7 @@ AuroraRMG is **fully bilingual** — Russian and English.
 
 The 43 base scenarios below are available in current and Legacy profiles. Automated tests check structure and settings; actual play still requires in-game validation. For PvE, assign human/AI roles and difficulty in lobby, and configure alliances through Teams and map options.
 
-The [ReadyMaps](ReadyMaps) folder contains **53 current `.rmg.json` files** ready to copy into the game's template folder. Older ready-made files are retained in the [v1.11.0 tag](https://github.com/sany86russ/AuroraRMG/tree/v1.11.0/ReadyMaps); the 43 Legacy configurations remain available in the app menu.
+[ReadyMaps](ReadyMaps) contains **53 Aurora 3 templates** for Olden Era 0.82.10. Copy them to the game’s template folder. To revisit earlier maps, see [ReadyMaps v1.12.1](https://github.com/sany86russ/AuroraRMG/tree/v1.12.1/ReadyMaps) or [ReadyMaps v1.11.0](https://github.com/sany86russ/AuroraRMG/tree/v1.11.0/ReadyMaps). The app menu also has 43 Legacy configurations.
 
 <details open>
 <summary><b>🤝 Teams and co-op (10 new presets)</b></summary>
@@ -993,7 +985,7 @@ Tips based on how the generator and the Olden Era engine work — they help you 
 > [!WARNING]
 > Anything tagged `[EXP.]` isn't fully tested and may produce broken maps:
 > - **Sizes above 256×256, up to 512×512**: 256×256 is standard; larger values require separate generation, memory and performance checks in your installed game version.
-> - **Zone fine-tuning** (zone sizes, guard spread) and **mandatory "Extra Content"**: the generator places content *where possible* and is limited by free space. Overdoing mandatory content breaks balance, especially on small maps and with small player zones.
+> - **Zone Content** sets required objects. Mines and treasures need free space. On smaller maps, start with a short list of objects.
 
 > [!CAUTION]
 > The editor validates JSON, known references and template structure. **In-game playability is not guaranteed.** Test new templates in a quick game, including alliances, victory conditions, the next week and save/load.
