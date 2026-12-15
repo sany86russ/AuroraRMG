@@ -61,7 +61,7 @@ namespace Olden_Era___Template_Editor.Services.Generation
             var settings = new GeneratorSettings
             {
                 ProfileOptions = opts.ProfileOptions.Clone(),
-                TemplateName = ResolveName(opts),
+                TemplateName = ResolveName(opts, tournament),
                 GameMode = "Classic",
                 SingleHeroMode = false,
                 PlayerCount = playerCount,
@@ -454,12 +454,15 @@ namespace Olden_Era___Template_Editor.Services.Generation
         private static int LengthBase(QuickGameLength length, int shortV, int medV, int longV) =>
             length switch { QuickGameLength.Short => shortV, QuickGameLength.Long => longV, _ => medV };
 
-        private static string ResolveName(QuickGenerateOptions opts)
+        private static string ResolveName(QuickGenerateOptions opts, bool tournament)
         {
             if (!string.IsNullOrWhiteSpace(opts.TemplateName))
                 return opts.TemplateName!.Trim();
             string type = opts.GameType switch
             {
+                _ when tournament && opts.ProfileOptions.UsesRoutePlanning => "Tournament",
+                QuickGameType.Lanes when opts.ProfileOptions.UsesRoutePlanning => "Lanes",
+                QuickGameType.Solo when opts.ProfileOptions.UsesRoutePlanning => "Solo",
                 QuickGameType.Duel => "Duel",
                 QuickGameType.Pve => "PvE",
                 QuickGameType.Team => "Team",

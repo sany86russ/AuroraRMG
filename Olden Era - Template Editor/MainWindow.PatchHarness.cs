@@ -104,6 +104,59 @@ public partial class MainWindow
             && QuickMetrics.Visibility == Visibility.Visible, "Quick profile controls did not reach the generated snapshot or metrics.");
         if (SimplePreviewBox.Visibility != Visibility.Visible) BtnSimpleTogglePreview_Click(this, new());
         await CaptureMainPatchAsync(directory, "current-lanes");
+        var comparisonInput = BuildQuickOptions();
+        comparisonInput.GameType = QuickGameType.FreeForAll;
+        comparisonInput.VictoryCondition = "win_condition_5";
+        var originalTemplate = _generatedTemplate;
+        string originalSeed = TxtSimpleSeed.Text;
+        var compare = new SeedComparisonWindow(comparisonInput, catalog.GetReferenceCatalog());
+        await compare.Loading;
+        await CapturePatchWindowAsync(compare, directory, "seed-comparison", _ =>
+        {
+            Require(compare.Choices.Items.Count == QuickSeedComparison.Count && compare.ApplyButton.IsEnabled &&
+                compare.PlayerRows.Items.Count == 4 && compare.Preview.Source != null, "Candidate ranking or preview was missing.");
+            compare.OriginalButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Require(compare.Choices.SelectedItem is SeedCandidate { IsOriginal: true }, "Could not return to the original seed.");
+            var initial = (SeedCandidate)compare.Choices.SelectedItem;
+            compare.SameSize.IsChecked = compare.SameLayout.IsChecked = true;
+            Require(ReferenceEquals(compare.Choices.SelectedItem, initial) && compare.Choices.Items.Count > 0 && compare.Choices.Items.Cast<SeedCandidate>()
+                .All(c => c.Topology == initial.Topology && c.Settings.MapSize == initial.Settings.MapSize), "Comparison filters changed the reference seed.");
+            compare.SameSize.IsChecked = compare.SameLayout.IsChecked = false;
+            compare.Choices.SelectedIndex = 0;
+        });
+        Require(compare.Selection == null && ReferenceEquals(originalTemplate, CurrentGeneratedTemplate) &&
+            originalSeed == TxtSimpleSeed.Text, "Closing a comparison changed the active document.");
+        var apply = new SeedComparisonWindow(BuildQuickOptions(), catalog.GetReferenceCatalog())
+            { ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual, Left = -6000, Top = 100 };
+        await apply.Loading;
+        apply.Width = apply.MinWidth;
+        apply.Height = apply.MinHeight;
+        apply.ContentRendered += (_, _) =>
+        {
+            if (apply.Choices.Items.Count < 2) { apply.Close(); return; }
+            apply.Choices.SelectedItem = apply.Choices.Items.Cast<SeedCandidate>().First(c => !c.IsOriginal);
+            if (!apply.ApplyButton.IsEnabled) { apply.Close(); return; }
+            apply.ApplyButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        };
+        Require(apply.ShowDialog() == true && apply.Selection != null, "The selected seed could not be applied.");
+        var picked = apply.Selection!;
+        AcceptQuickResult(picked.Options, picked.Settings, picked.Template, picked.Topology);
+        Require(TxtSimpleSeed.Text == picked.Hex && _generatedSettingsSnapshot?.Seed == picked.Options.Seed &&
+            ReferenceEquals(CurrentGeneratedTemplate, picked.Template) && BtnSimpleSave.IsEnabled, "The selected map and saved seed disagree.");
+        checks.Add("Seed comparison: valid candidates, original selection, preview, cancel and apply match the displayed seed.");
+        var exportFolder = Path.Combine(directory, "seed-export");
+        Directory.CreateDirectory(exportFolder);
+        string mapPath = Path.Combine(exportFolder, picked.Template.Name + ".rmg.json");
+        string recipePath = Path.Combine(exportFolder, picked.Template.Name + ".oetgs");
+        var selectedJson = JsonSerializer.Serialize(CurrentGeneratedTemplate, JsonOptions);
+        AtomicFile.WriteAllText(mapPath, selectedJson);
+        AtomicFile.WriteAllText(recipePath, JsonSerializer.Serialize(GatherSettings(simple: true), JsonOptions));
+        var savedInput = ReadAdvancedSettings(recipePath).Snapshot
+            ?? throw new InvalidDataException("A seed comparison must preserve the complete generator input.");
+        var replay = TemplateGenerator.Generate(savedInput);
+        Require(File.ReadAllText(mapPath) == JsonSerializer.Serialize(replay, JsonOptions),
+            "The saved settings do not reproduce the selected seed.");
+        checks.Add($"Seed comparison: replaying {picked.Hex} from its .oetgs reproduces the saved .rmg.json.");
         CmbQuickChallenge.SelectedIndex = (int)MapChallenge.Easy;
         Require(QuickMetrics.Visibility == Visibility.Collapsed && !BtnSimpleSave.IsEnabled, "Outdated quick metrics or export remained available.");
         checks.Add("Simple: quick controls reach the snapshot and invalidate metrics and export on edit.");
@@ -168,6 +221,13 @@ public partial class MainWindow
         var restored = BuildSettings();
         Require(JsonSerializer.Serialize(TemplateGenerator.Generate(restored), JsonExport.Options) == JsonSerializer.Serialize(regenerated, JsonExport.Options), "Opening the captured settings changed generation.");
         checks.Add("Advanced: opening captured settings retains the complete generator input.");
+        CmbMapView.SelectedIndex = Array.FindIndex(TopologyOptions, t => t.Topology == MapTopology.SharedWeb);
+        ChkNoDirectPlayerConn.IsChecked = true;
+        Require(CmbMapView.SelectedIndex >= 0 && CmbTopology.SelectedIndex == CmbMapView.SelectedIndex &&
+            BuildSettings().Topology == MapTopology.SharedWeb && ChkNoDirectPlayerConn.Visibility == Visibility.Visible,
+            "The shared web or advanced isolation setting is missing from the topology selector.");
+        ApplySettings(file);
+        checks.Add("Advanced: shared web and the isolation control are available on both topology selectors.");
         _advancedProfileOptions.TemplateSeed = 424242;
         var changedSeedFile = GatherSettings();
         Require(changedSeedFile.Seed == 424242 && SettingsSnapshotMapper.RestoreSnapshot(changedSeedFile)?.Seed == 424242,
@@ -492,7 +552,7 @@ public partial class MainWindow
 
     private static void VerifyPatchDialogActions(Window window, FrameworkElement root)
     {
-        if (window is not (TemplatePropertiesWindow or GenerationOptionsWindow)) return;
+        if (window is not (TemplatePropertiesWindow or GenerationOptionsWindow or SeedComparisonWindow)) return;
         var actions = VisualDescendants(root).OfType<Button>().Where(button => button.IsCancel || button.IsDefault).ToArray();
         Require(actions.Length == 2, "The dialog action buttons are missing.");
         foreach (var button in actions)

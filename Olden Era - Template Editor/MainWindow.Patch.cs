@@ -103,6 +103,16 @@ public partial class MainWindow
 
     private async void QuickProfile_Click(object sender, RoutedEventArgs e) => await RunPatchOperation(OpenGenerationOptions);
 
+    private async void CompareSeeds_Click(object sender, RoutedEventArgs e) => await RunPatchOperation(async () =>
+    {
+        if (!ValidateSimpleSelections()) return;
+        var catalog = await CurrentPatchCatalog();
+        if (!IsSimpleMode || !ValidateSimpleSelections()) return;
+        var window = new SeedComparisonWindow(BuildQuickOptions(), catalog.GetReferenceCatalog()) { Owner = this };
+        if (window.ShowDialog() == true && window.Selection is { } choice)
+            AcceptQuickResult(choice.Options, choice.Settings, choice.Template, choice.Topology);
+    });
+
     private void RefreshSimpleProfile()
     {
         bool previous = _refreshingLists;
@@ -226,6 +236,7 @@ public partial class MainWindow
         else
         {
             _advancedProfileOptions = window.ResultOptions.Clone();
+            UpdateIsolateDescVisibility();
             SldPlayers.Value = window.ResultPlayerCount;
             Validate();
             AppSettings.Current.Save();
@@ -396,8 +407,9 @@ public partial class MainWindow
     {
         if (CurrentGeneratedTemplate is not { } template) { MessageBox.Show(L.Get("S.Patch.NeedsGenerated"), Title); return Task.CompletedTask; }
         var report = TemplateBalanceReport.Analyze(template);
-        var text = FormatAnalysis(template) + "\n\n" + string.Join("\n", report.Players.Select(p =>
+        var text = FormatAnalysis(template, report) + "\n\n" + string.Join("\n\n", report.Players.Select(p =>
             L.Get("S.Patch.BalancePlayer", p.SpawnId, p.AllianceKey, p.StartingCities, p.StartingResourceValue, p.StartingAreaCoefficient, p.NearestOpponentHops, p.ClosestCastleGuardBudget?.ToString() ?? "—")
+            + (report.HasHoldObjective ? "\n" + L.Get("S.Patch.BalanceObjective", p.ObjectiveHops?.ToString() ?? "—", p.ObjectiveGuardBudget?.ToString("N0", L.Culture) ?? "—") : "")
             + "\n" + L.Get("S.Patch.BalanceTreasure", p.TreasureHops?.ToString() ?? "—", p.ClosestTreasureGuardBudget?.ToString() ?? "—")))
             + "\n\n" + string.Join("\n", report.Teams.Select(t => L.Get("S.Patch.BalanceTeam", t.AllianceKey, string.Join(", ", t.Players), t.StartingCities, t.StartingResources, t.StartingAreaCoefficient, t.NearestOpponentHops)))
             + "\n\n" + L.Get("S.Patch.BalancePortalHelp") + "\n" + string.Join("\n", report.Portals.Select(p =>

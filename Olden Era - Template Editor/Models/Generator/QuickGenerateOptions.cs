@@ -49,6 +49,14 @@ namespace Olden_Era___Template_Editor.Models
     /// </summary>
     public class QuickGenerateOptions
     {
+        internal QuickGenerateOptions ForSeed(int seed)
+        {
+            var copy = (QuickGenerateOptions)MemberwiseClone();
+            copy.ProfileOptions = ProfileOptions.Clone();
+            copy.ProfileOptions.TemplateSeed = copy.Seed = seed;
+            return copy;
+        }
+
         public GenerationProfileOptions ProfileOptions { get; set; } = new();
         public int PlayerCount { get; set; } = 2;
         public QuickGameType GameType { get; set; } = QuickGameType.FreeForAll;

@@ -88,6 +88,9 @@ namespace Olden_Era___Template_Editor.Models
         [System.Text.Json.Serialization.JsonExtensionData]
         public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
         public GenerationProfileOptions ProfileOptions { get; set; } = new();
+        internal AllianceLayout EffectiveAllianceLayout =>
+            ProfileOptions.Alliances.Enabled && !TournamentRules.Enabled && GameEndConditions.VictoryCondition != "win_condition_6"
+                ? ProfileOptions.Alliances.Layout : AllianceLayout.ExistingTopology;
         public string TemplateName { get; set; } = "Custom Template";
         public string GameMode { get; set; } = "Classic";
         public bool SingleHeroMode { get; set; } = false;

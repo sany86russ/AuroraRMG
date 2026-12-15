@@ -72,6 +72,7 @@ namespace Olden_Era___Template_Editor
             (MapTopology.HubAndSpoke, "S.Topo.Hub",      "S.TopoDesc.Hub"),
             (MapTopology.Chain,       "S.Topo.Chain",    "S.TopoDesc.Chain"),
             (MapTopology.Lanes,       "S.Topo.Lanes",    "S.TopoDesc.Lanes"),
+            (MapTopology.SharedWeb,   "S.Topo.SharedWeb", "S.TopoDesc.SharedWeb"),
         ];
 
         private static readonly (TerrainTheme Theme, string Label)[] TerrainOptions =
@@ -997,11 +998,9 @@ namespace Olden_Era___Template_Editor
             if (idx >= 0 && idx < TopologyOptions.Length)
                 TxtTopologyDesc.Text = L.Get(TopologyOptions[idx].Description);
 
-            // Isolate option is only meaningful for Random and Chain topologies.
             var topo = idx >= 0 && idx < TopologyOptions.Length ? TopologyOptions[idx].Topology : MapTopology.Default;
-            bool isolateApplicable = topo is MapTopology.Random;
-            ChkNoDirectPlayerConn.Visibility = isolateApplicable ? Visibility.Visible : Visibility.Collapsed;
-            if (!isolateApplicable) ChkNoDirectPlayerConn.IsChecked = false;
+            if (!_advancedProfileOptions.UsesRoutePlanning && topo != MapTopology.Random && !_refreshingLists && !_applyingSettings)
+                ChkNoDirectPlayerConn.IsChecked = false;
             UpdateIsolateDescVisibility();
             UpdateAdvancedZoneSettingsVisibility();
             PnlHubZoneSize.Visibility = topo == MapTopology.HubAndSpoke ? Visibility.Visible : Visibility.Collapsed;
@@ -1663,6 +1662,13 @@ namespace Olden_Era___Template_Editor
         private void UpdateIsolateDescVisibility()
         {
             if (TxtIsolateDesc == null || ChkNoDirectPlayerConn == null) return;
+            bool planned = _advancedProfileOptions.UsesRoutePlanning;
+            int index = CmbTopology.SelectedIndex;
+            bool random = index >= 0 && index < TopologyOptions.Length && TopologyOptions[index].Topology == MapTopology.Random;
+            ChkNoDirectPlayerConn.Visibility = planned || random || ChkNoDirectPlayerConn.IsChecked == true
+                ? Visibility.Visible : Visibility.Collapsed;
+            ChkNoDirectPlayerConn.SetResourceReference(ContentControl.ContentProperty, planned ? "S.Seeds.NoDirect" : "S.M.046");
+            TxtIsolateDesc.SetResourceReference(TextBlock.TextProperty, planned ? "S.Seeds.Separation" : "S.M.047");
             TxtIsolateDesc.Visibility = ChkNoDirectPlayerConn.IsChecked == true && ChkNoDirectPlayerConn.Visibility == Visibility.Visible
                 ? Visibility.Visible
                 : Visibility.Collapsed;
@@ -2207,6 +2213,7 @@ namespace Olden_Era___Template_Editor
             ChkSpawnFootholds.IsChecked       = s.SpawnRemoteFootholds;
             ChkGenerateRoads.IsChecked        = s.GenerateRoads;
             ChkNoDirectPlayerConn.IsChecked   = s.NoDirectPlayerConn;
+            UpdateIsolateDescVisibility();
             SldResourceDensity.Value          = s.EffectiveResourceDensityPercent;
             SldStructureDensity.Value         = s.EffectiveStructureDensityPercent;
             SldNeutralStackStrength.Value     = s.NeutralStackStrengthPercent;
@@ -2873,7 +2880,6 @@ namespace Olden_Era___Template_Editor
         {
             if (!ValidateSimpleSelections()) return;
             var opts = BuildQuickOptions();
-            TxtSimpleSeed.Text = ((uint)opts.Seed).ToString("X8"); // normalise display
             GeneratorSettings settings;
             MapTopology effectiveTopology;
             RmgTemplate template;
@@ -2884,6 +2890,12 @@ namespace Olden_Era___Template_Editor
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException or FormatException or OverflowException or JsonException)
             { MessageBox.Show(L.Get("S.Patch.OperationFailed", ex.Message), Title, MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+            AcceptQuickResult(opts, settings, template, effectiveTopology);
+        }
+
+        private void AcceptQuickResult(QuickGenerateOptions opts, GeneratorSettings settings, RmgTemplate template, MapTopology effectiveTopology)
+        {
+            TxtSimpleSeed.Text = unchecked((uint)opts.Seed).ToString("X8");
             bool changedSeed = _simpleProfileOptions.TemplateSeed != settings.Seed;
             _simpleProfileOptions.TemplateSeed = settings.Seed;
             SetGeneratedResult(template, settings, effectiveTopology, opts);
@@ -2926,10 +2938,10 @@ namespace Olden_Era___Template_Editor
 
         /// <summary>Formats the balance report for <paramref name="template"/> as a "⚖ score + findings"
         /// block (warnings first, max 3 findings); null when the map has fewer than two players.</summary>
-        private static string? FormatBalanceSummary(RmgTemplate? template)
+        private static string? FormatBalanceSummary(RmgTemplate? template, Services.Analysis.BalanceReport? report = null)
         {
             if (template is null) return null;
-            var report = Services.Analysis.TemplateBalanceReport.Analyze(template);
+            report ??= Services.Analysis.TemplateBalanceReport.Analyze(template);
             if (!report.Applicable) return null;
 
             var sb = new System.Text.StringBuilder();
@@ -2973,12 +2985,12 @@ namespace Olden_Era___Template_Editor
         }
 
         /// <summary>Combined analysis block (content breakdown + balance report) shared by both modes.</summary>
-        private static string? FormatAnalysis(RmgTemplate? template)
+        private static string? FormatAnalysis(RmgTemplate? template, Services.Analysis.BalanceReport? report = null)
         {
             var parts = new System.Collections.Generic.List<string>();
             string? content = FormatContentSummary(template);
             if (content != null) parts.Add(content);
-            string? balance = FormatBalanceSummary(template);
+            string? balance = FormatBalanceSummary(template, report);
             if (balance != null) parts.Add(balance);
             return parts.Count > 0 ? string.Join("\n\n", parts) : null;
         }
@@ -2992,13 +3004,18 @@ namespace Olden_Era___Template_Editor
             TxtBalanceReport.Visibility = text != null ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        internal static string DescribeLayout(GeneratorSettings settings, MapTopology topology)
+        {
+            if (settings.EffectiveAllianceLayout != AllianceLayout.ExistingTopology)
+                return L.Get($"S.Patch.AllianceLayout.{settings.EffectiveAllianceLayout}");
+            var topo = TopologyOptions.FirstOrDefault(t => t.Topology == topology);
+            return topo.Label != null ? L.Get(topo.Label) : topology.ToString();
+        }
+
         private string BuildSimpleSummary(GeneratorSettings s, QuickGenerateOptions opts)
         {
-            var topo = TopologyOptions.FirstOrDefault(t => t.Topology == _generatedTopology);
-            string topoLabel = topo.Label != null ? L.Get(topo.Label) : _generatedTopology.ToString();
+            string topoLabel = DescribeLayout(s, _generatedTopology);
             var teams = s.ProfileOptions.Alliances;
-            if (teams.Enabled && teams.Layout != AllianceLayout.ExistingTopology && !s.TournamentRules.Enabled)
-                topoLabel = L.Get($"S.Patch.AllianceLayout.{teams.Layout}");
             var content = Services.Analysis.TemplateContentSummary.Analyze(_generatedTemplate);
             TxtQuickZones.Text = content.ZoneCount.ToString();
             TxtQuickTowns.Text = content.NeutralTowns.ToString();
@@ -3135,6 +3152,7 @@ namespace Olden_Era___Template_Editor
                 SldMaxPortals.Value           = s.MaxPortalConnections;
                 ChkEncounterHoles.IsChecked   = s.EncounterHoles;
                 ChkNoDirectPlayerConn.IsChecked = s.NoDirectPlayerConnections;
+                UpdateIsolateDescVisibility();
                 ChkSingleHeroMode.IsChecked = s.SingleHeroMode;
                 SldHeroMin.Maximum = Math.Max(SldHeroMin.Maximum, s.HeroSettings.HeroCountMin);
                 SldHeroMax.Maximum = Math.Max(SldHeroMax.Maximum, s.HeroSettings.HeroCountMax);
