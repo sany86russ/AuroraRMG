@@ -563,6 +563,23 @@ In the visual editor, open **Pools → Pool contents / Pool creator**. The viewe
 
 A weight is a **relative selection weight**, not an object count. Decimal dots and commas are accepted; nonnumeric, negative, oversized weights and values that become zero as native floats are rejected. Explicit 0 disables selection; an omitted item weight uses the native default 1 and remains omitted after unchanged editing. Mandatory counts and count limits are configured separately. Removed IDs are reported without silently substituting similar objects.
 
+### Check and repair templates
+
+Open **Map and tools → Check and repair templates**. Select individual `.rmg.json` files or scan the installed game folder. Reference checks need a complete game catalog. The left pane shows finding counts before and after the proposed changes. Select a file to compare values or expand the original findings.
+
+1. Start with the structural checks. The editor checks duplicate links, road exits, map orientation and object placement rules that refer to towns. Aurora 3 also checks placement rules after distributing towns during generation.
+2. Optionally mark capitals, limit heroes to 10 or adjust starts, objectives, towns and pools. Click **Check** to update the preview. These options can affect balance and victory conditions. Limits above 10 exceed Quick Start choices. During generation the editor accounts for the hero slots granted by each starting town the player owns.
+3. Save the selected template or all repaired files in the filtered list. The ZIP separates structural fixes in `technical/` from changes to rules or content in `review/`. The `report.json` file lists edits and checksums. Files with unresolved findings stay out of the archive. Originals remain untouched.
+
+Normal import rejects duplicate JSON keys. Repair can recover repeated top-level `zoneLayouts` and `mandatoryContent` arrays only if a single existing array contains every entry with identical values in the same relative order. To supply missing limits for **Jebus Cross F x4**, also select **Jebus Cross Classic** from the same directory and opt in. Budgets, pools, town layout and the ordered references must match. File checks cannot guarantee in-game map generation.
+
+<details>
+<summary><b>Reviewing proposed changes before saving</b></summary>
+
+<img src="https://raw.githubusercontent.com/sany86russ/AuroraRMG/main/docs/ui-template-repair-en.png" alt="Template checks and proposed edits" width="100%"/>
+
+</details>
+
 ### Template properties and bulk editing
 
 In the editor, **Template properties** changes general settings, alliances, game rules, the card and rivers for each map variant. A card's victory code does not replace actual victory flags. The object inspector exposes key-object status, City Hold targets and hire growth; connections expose portal and guard-reaction options.
